@@ -13,7 +13,7 @@ const ME = IS_DOER ? "demo-doer" : "demo-requester";
 const categories = [
   { id: "c1", slug: "errands", name: "Errands", description: "Pickup, drop-off, waiting in line, and other quick errands.", icon: "🚗", sort_order: 1, active: true },
   { id: "c2", slug: "labor", name: "Labor", description: "Yard work, moving help, junk removal.", icon: "💪", sort_order: 2, active: true },
-  { id: "c3", slug: "personal-tasks", name: "Personal Tasks", description: "Dog walking, groceries, and other on-demand personal tasks.", icon: "🐾", sort_order: 3, active: true },
+  { id: "c3", slug: "personal-tasks", name: "Personal Help", description: "Dog walking, grocery runs, pet sitting and other help around the house.", icon: "🐾", sort_order: 3, active: true },
 ];
 const tt = (id: string, category_id: string, name: string, description: string, pricing_model: string, base: number, min: number, per: number | null, unit: string | null, photo: boolean, sort: number) => ({
   id, category_id, slug: id, name, description, pricing_model, base_price_cents: base, min_price_cents: min, price_per_unit_cents: per, unit_label: unit, requires_photo_proof: photo, active: true, sort_order: sort, created_at: ago(9999), updated_at: ago(9999),
