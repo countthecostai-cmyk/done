@@ -90,7 +90,10 @@ const config: ExpoConfig = {
       },
     ],
   ],
-  experiments: { typedRoutes: false },
+  experiments: {
+    typedRoutes: false,
+    ...(process.env.EXPO_BASE_URL ? { baseUrl: process.env.EXPO_BASE_URL } : {}),
+  },
   extra: {
     variant,
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? v.apiUrl,

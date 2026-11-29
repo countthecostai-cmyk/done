@@ -1,1 +1,10 @@
-{ "ignoreCommand": "exit 0" }
+{
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build:demo",
+  "outputDirectory": "web-dist",
+  "rewrites": [
+    { "source": "/doer/:path*", "destination": "/doer/index.html" },
+    { "source": "/:path*", "destination": "/index.html" }
+  ]
+}

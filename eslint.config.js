@@ -4,7 +4,7 @@ const expoConfig = require("eslint-config-expo/flat");
 
 module.exports = defineConfig([
   expoConfig,
-  { ignores: ["dist*/*", ".expo/*"] },
+  { ignores: ["web-dist/*", "dist*/*", ".expo/*"] },
   {
     // Screens load their data in an effect (an async fetch, then setState);
     // that's the intended pattern here, not a cascading render.
