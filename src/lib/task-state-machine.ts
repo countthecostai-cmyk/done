@@ -44,7 +44,9 @@ export const TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
   payout_completed: [],
   cancelled: [],
   declined: ["matching"], // requeued to the open pool, doer_id cleared
-  expired: ["matching"],
+  // An unclaimed task the system closed after TASK_EXPIRY_HOURS (0015). The
+  // Requester decides what happens next: post it again, or close it.
+  expired: ["matching", "cancelled"],
   disputed: ["payout_pending", "refunded", "cancelled"],
   refunded: [],
 };
@@ -93,7 +95,8 @@ export const TRANSITION_ACTORS: Record<string, TaskActor[]> = {
   "payout_pending->refunded": ["admin"],
 
   "declined->matching": ["system"],
-  "expired->matching": ["system"],
+  "expired->matching": ["system", "requester"], // repostTask: "Post again"
+  "expired->cancelled": ["requester", "admin"], // closeExpiredTask
 
   "disputed->payout_pending": ["admin"],
   "disputed->refunded": ["admin"],
@@ -139,7 +142,7 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   payout_completed: "Done",
   cancelled: "Cancelled",
   declined: "Declined",
-  expired: "Expired",
+  expired: "No Doer found",
   disputed: "Disputed",
   refunded: "Refunded",
 };
@@ -178,10 +181,9 @@ export const ACTIVE_TASK_STATUSES: TaskStatus[] = [
   // stay visible in every "active tasks" view — dashboards, job lists, and
   // especially the admin job monitor — rather than silently falling into
   // a "past tasks" bucket where nobody notices it needs attention.
-  // declined/expired are normally momentary (the system requeues them to
-  // "matching" immediately), but they're included on the same principle:
-  // no non-terminal status should be able to fall out of every "active"
-  // view just because nobody thought to list it here.
+  // declined is normally momentary (the system requeues it to "matching"
+  // immediately). expired waits on the Requester (post again or close), so
+  // it must stay visible in their active list until they choose.
   "declined",
   "expired",
   "disputed",

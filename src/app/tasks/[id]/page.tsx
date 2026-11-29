@@ -7,6 +7,8 @@ import { TaskDetailRealtime } from "@/components/Realtime";
 import { TaskMessages } from "@/components/TaskMessages";
 import { STATUS_LABELS, PROMO_LOCKED_STATUSES, type TaskStatus } from "@/lib/task-state-machine";
 import { formatChargeBreakdown } from "@/lib/pricing";
+import { isOverdueForExpiry, timeUntilExpiry, TASK_EXPIRY_HOURS } from "@/lib/task-expiry";
+import { runExpirySweep } from "@/lib/task-expiry-server";
 import type {
   Message,
   Payment,
@@ -34,13 +36,22 @@ export default async function TaskDetailPage({
   } = await supabase.auth.getUser();
   if (!user) redirect(`/sign-in?next=/tasks/${id}`);
 
-  const { data: taskData } = await supabase
-    .from("tasks")
-    .select("*, task_types(*), requester:profiles!tasks_requester_id_fkey(*), doer:profiles!tasks_doer_id_fkey(*)")
-    .eq("id", id)
-    .maybeSingle();
+  const taskQuery = () =>
+    supabase
+      .from("tasks")
+      .select("*, task_types(*), requester:profiles!tasks_requester_id_fkey(*), doer:profiles!tasks_doer_id_fkey(*)")
+      .eq("id", id)
+      .maybeSingle();
 
+  let { data: taskData } = await taskQuery();
   if (!taskData) notFound();
+
+  // Past its 24 hours with no Doer but the scheduled sweep hasn't run yet:
+  // expire it now so the Requester sees their options, not a stale spinner.
+  if (isOverdueForExpiry(taskData as Task) && (await runExpirySweep()) > 0) {
+    ({ data: taskData } = await taskQuery());
+    if (!taskData) notFound();
+  }
 
   const task = taskData as unknown as Task & {
     task_types: TaskType | null;
@@ -123,6 +134,22 @@ export default async function TaskDetailPage({
           <p className="font-medium">{task.doer?.full_name ?? "Finding a Doer…"}</p>
         </div>
       </div>
+
+      {task.status === "matching" && !task.doer_id && task.expires_at && (
+        <p className="mb-6 rounded-lg bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
+          We&apos;re finding you a Doer. If nobody accepts in the next{" "}
+          {timeUntilExpiry(task.expires_at)}, we&apos;ll close this request and let you know. You
+          won&apos;t be charged.
+        </p>
+      )}
+
+      {task.status === "expired" && (
+        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          No Doer accepted this task within {TASK_EXPIRY_HOURS} hours, so we closed it. You
+          weren&apos;t charged. Post it again to give Doers another {TASK_EXPIRY_HOURS} hours, or
+          close it.
+        </div>
+      )}
 
       {isRequester && !PROMO_LOCKED_STATUSES.includes(task.status) && (
         <div className="mb-6">

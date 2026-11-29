@@ -156,6 +156,8 @@ export interface Task {
   completion_note: string | null;
   scheduled_at: string | null;
   cancellation_reason: string | null;
+  /** When an unclaimed task in matching auto-expires (0015). Server-set only. */
+  expires_at: string | null;
   created_at: string;
   updated_at: string;
 }
