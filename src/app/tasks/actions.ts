@@ -404,6 +404,47 @@ export async function cancelTask(taskId: string, formData: FormData): Promise<{ 
 }
 
 /**
+ * "Post again" for a task that expired because no Doer accepted it in time
+ * (0015_task_expiry.sql). Puts it straight back in the open pool with a fresh
+ * 24 hours: the tasks_set_expiry trigger re-stamps expires_at on entry to
+ * matching. Price, promo code and details are unchanged, and nothing was
+ * ever charged, so there is nothing to undo.
+ */
+export async function repostTask(taskId: string): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "You must be signed in." };
+
+  const { data: task } = await supabase
+    .from("tasks")
+    .select("id, requester_id, status")
+    .eq("id", taskId)
+    .maybeSingle();
+  if (!task) return { error: "Task not found." };
+  if (task.requester_id !== user.id) return { error: "Only the Requester can post this again." };
+
+  try {
+    await transitionTask(supabase, {
+      taskId,
+      from: "expired",
+      to: "matching",
+      actor: "requester",
+      changedByUser: user.id,
+      note: "Posted again",
+      extraPatch: { cancellation_reason: null },
+    });
+  } catch (e) {
+    return { error: friendlyError(e) };
+  }
+
+  revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/dashboard");
+  return {};
+}
+
+/**
  * Rate & review the Doer once the loop is fully done (payout_completed —
  * money has actually moved, not just "confirmed"). One review per task,
  * enforced by the `reviews` table's unique constraint (0001); a duplicate

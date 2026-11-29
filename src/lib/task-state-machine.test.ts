@@ -145,10 +145,25 @@ describe("canActorTransition", () => {
     }
   });
 
-  it("declined and expired requeue to matching only via system", () => {
+  it("declined requeues to matching only via system", () => {
     expect(canActorTransition("declined", "matching", "system")).toBe(true);
-    expect(canActorTransition("expired", "matching", "system")).toBe(true);
     expect(canActorTransition("declined", "matching", "doer")).toBe(false);
+    expect(canActorTransition("declined", "matching", "requester")).toBe(false);
+  });
+
+  it("only the system expires an unclaimed task", () => {
+    expect(canActorTransition("matching", "expired", "system")).toBe(true);
+    expect(canActorTransition("matching", "expired", "requester")).toBe(false);
+    expect(canActorTransition("matching", "expired", "doer")).toBe(false);
+  });
+
+  it("the Requester can post an expired task again or close it; a Doer can't", () => {
+    expect(canActorTransition("expired", "matching", "requester")).toBe(true);
+    expect(canActorTransition("expired", "matching", "system")).toBe(true);
+    expect(canActorTransition("expired", "cancelled", "requester")).toBe(true);
+    expect(canActorTransition("expired", "matching", "doer")).toBe(false);
+    expect(canActorTransition("expired", "cancelled", "doer")).toBe(false);
+    expect(canActorTransition("expired", "accepted", "doer")).toBe(false);
   });
 });
 

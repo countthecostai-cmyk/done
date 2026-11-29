@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { confirmCompletion, reportCompletionProblem, cancelTask, setTip, rateDoer } from "@/app/tasks/actions";
+import { confirmCompletion, reportCompletionProblem, cancelTask, setTip, rateDoer, repostTask } from "@/app/tasks/actions";
 import type { TaskStatus } from "@/lib/task-state-machine";
 
 const REQUESTER_CANCELLABLE: TaskStatus[] = [
@@ -52,6 +52,10 @@ export function TaskActions({
         )}
       </div>
     );
+  }
+
+  if (status === "expired") {
+    return <ExpiredActions taskId={taskId} />;
   }
 
   if (status === "payout_completed" && !alreadyReviewed) {
@@ -210,5 +214,45 @@ function CancelForm({ taskId }: { taskId: string }) {
         {pending ? "Cancelling…" : "Confirm cancel"}
       </button>
     </form>
+  );
+}
+
+/**
+ * A task no Doer accepted in time (0015_task_expiry.sql). Nothing was
+ * charged; the Requester either puts it back in the pool for another 24
+ * hours or closes it.
+ */
+function ExpiredActions({ taskId }: { taskId: string }) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- useActionState requires this shape
+  const repost = async (_prevState: { error?: string } | undefined) => repostTask(taskId);
+  const [repostState, repostAction, reposting] = useActionState(repost, undefined);
+  const close = async (prevState: { error?: string } | undefined, formData: FormData) =>
+    cancelTask(taskId, formData);
+  const [closeState, closeAction, closing] = useActionState(close, undefined);
+  const error = repostState?.error ?? closeState?.error;
+
+  return (
+    <div className="space-y-3">
+      <form action={repostAction}>
+        <button
+          type="submit"
+          disabled={reposting || closing}
+          className="w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+        >
+          {reposting ? "Posting…" : "Post it again"}
+        </button>
+      </form>
+      <form action={closeAction}>
+        <input type="hidden" name="reason" value="Closed after no Doer accepted" />
+        <button
+          type="submit"
+          disabled={reposting || closing}
+          className="w-full rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-500 hover:bg-neutral-50 disabled:opacity-50"
+        >
+          {closing ? "Closing…" : "Close this request"}
+        </button>
+      </form>
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+    </div>
   );
 }
