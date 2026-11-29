@@ -2,8 +2,8 @@ import type { ExpoConfig } from "expo/config";
 
 /**
  * One codebase, two App Store apps:
- *   APP_VARIANT=done (default)  -> "Done", for people who need something done
- *   APP_VARIANT=doer            -> "Doer", for people who do the work
+ *   APP_VARIANT=done (default)  -> "Done", local help on demand
+ *   APP_VARIANT=doer            -> "Doer", for locals who earn doing the jobs
  * Both talk to the same Supabase backend as the websites, through the
  * matching website's /api/mobile routes.
  */
@@ -26,7 +26,7 @@ const VARIANTS = {
     bundleId: "com.countthecost.doer",
     bg: "#2E5BFF",
     apiUrl: "https://doer-virid.vercel.app",
-    tagline: "Pick up tasks near you and get paid.",
+    tagline: "Earn doing local jobs near you.",
   },
 } as const;
 
@@ -54,11 +54,11 @@ const config: ExpoConfig = {
       NSCameraUsageDescription:
         variant === "doer"
           ? "Doer uses the camera to take a photo of finished work as proof of completion."
-          : "Done uses the camera so you can add photos to your task.",
+          : "Done uses the camera so you can add photos of the job to your request.",
       NSPhotoLibraryUsageDescription:
         variant === "doer"
           ? "Doer lets you choose a photo of finished work as proof of completion."
-          : "Done lets you choose photos to add to your task.",
+          : "Done lets you choose photos of the job to add to your request.",
     },
   },
   android: {
