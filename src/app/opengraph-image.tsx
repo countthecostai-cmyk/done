@@ -1,9 +1,28 @@
 import { ImageResponse } from "next/og";
+import { markDataUri } from "@/components/brand/markSvg";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
+export const alt = "Done";
 
-export default function OpengraphImage() {
+// Bricolage Grotesque for the wordmark and tagline; falls back to the default font if Google Fonts can't be reached.
+async function loadBrandFont(weight: 500 | 800): Promise<ArrayBuffer | null> {
+  try {
+    const css = await (
+      await fetch(`https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@${weight}`)
+    ).text();
+    const url = css.match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];
+    if (!url) return null;
+    const res = await fetch(url);
+    return res.ok ? await res.arrayBuffer() : null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function OpengraphImage() {
+  const [heavy, medium] = await Promise.all([loadBrandFont(800), loadBrandFont(500)]);
+  const brandFont = heavy && medium;
   return new ImageResponse(
     (
       <div
@@ -14,35 +33,29 @@ export default function OpengraphImage() {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          background: "#171717",
+          background: "#0E1116",
           color: "#ffffff",
           fontFamily: "Arial, Helvetica, sans-serif",
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 140,
-            height: 140,
-            borderRadius: 28,
-            background: "#ffffff",
-            color: "#171717",
-            fontSize: 84,
-            fontWeight: 700,
-          }}
-        >
-          D
+        <img src={markDataUri("done", { rounded: false })} width={200} height={200} alt="" />
+        <div style={{ display: "flex", marginTop: 28, fontSize: 96, fontWeight: 800, letterSpacing: -4, fontFamily: brandFont ? "Bricolage" : undefined }}>
+          done<span style={{ color: "#5B82FF" }}>.</span>
         </div>
-        <div style={{ display: "flex", marginTop: 40, fontSize: 64, fontWeight: 700 }}>
-          Done
-        </div>
-        <div style={{ display: "flex", marginTop: 16, fontSize: 32, color: "#a3a3a3" }}>
+        <div style={{ display: "flex", marginTop: 12, fontSize: 34, fontWeight: 500, color: "rgba(255,255,255,0.72)", fontFamily: brandFont ? "Bricolage" : undefined }}>
           There&apos;s a Doer for that
         </div>
       </div>
     ),
-    { ...size }
+    {
+      ...size,
+      fonts:
+        heavy && medium
+          ? [
+              { name: "Bricolage", data: heavy, weight: 800, style: "normal" },
+              { name: "Bricolage", data: medium, weight: 500, style: "normal" },
+            ]
+          : undefined,
+    }
   );
 }
