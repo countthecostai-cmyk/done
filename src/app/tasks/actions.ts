@@ -219,7 +219,28 @@ export async function confirmCompletion(taskId: string): Promise<void> {
     changedByUser: user.id,
   })) as Task;
 
-  const chargeCents = totalChargeCents(updated.price_cents, updated.tip_cents, updated.discount_cents);
+  await startCheckoutOrBail(updated);
+}
+
+/**
+ * How long a Checkout session stays payable. Kept short (Stripe's minimum
+ * is 30 minutes) so an abandoned session is dead before the Requester is
+ * allowed to start a new one, which keeps "pay again" from ever leaving two
+ * live sessions for the same task.
+ */
+const CHECKOUT_TTL_SECONDS = 30 * 60;
+/** A pending payment younger than this may still have a live session. */
+const RETRY_AFTER_MS = (CHECKOUT_TTL_SECONDS + 60) * 1000;
+
+/**
+ * Creates a Stripe Checkout session for a payout_pending task, records the
+ * payment as pending, and redirects the Requester to Stripe. On any failure
+ * (Stripe not configured, API error) it redirects back to the task page
+ * with ?payment_error=1, where the Requester can try again.
+ */
+async function startCheckoutOrBail(task: Task): Promise<never> {
+  const taskId = task.id;
+  const chargeCents = totalChargeCents(task.price_cents, task.tip_cents, task.discount_cents);
 
   let checkoutUrl: string;
   try {
@@ -229,13 +250,13 @@ export async function confirmCompletion(taskId: string): Promise<void> {
       line_items: [
         {
           price_data: {
-            currency: updated.currency,
+            currency: task.currency,
             unit_amount: chargeCents,
             product_data: {
               name: [
-                updated.title,
-                updated.discount_cents > 0 ? `promo ${updated.promo_code ?? ""} applied` : null,
-                updated.tip_cents > 0 ? "incl. tip" : null,
+                task.title,
+                task.discount_cents > 0 ? `promo ${task.promo_code ?? ""} applied` : null,
+                task.tip_cents > 0 ? "incl. tip" : null,
               ]
                 .filter(Boolean)
                 .join(" — "),
@@ -246,6 +267,7 @@ export async function confirmCompletion(taskId: string): Promise<void> {
       ],
       metadata: { task_id: taskId },
       payment_intent_data: { metadata: { task_id: taskId } },
+      expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_TTL_SECONDS,
       success_url: `${process.env.NEXT_PUBLIC_SITE_URL}/tasks/${taskId}?paid=1`,
       cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL}/tasks/${taskId}`,
     });
@@ -253,27 +275,66 @@ export async function confirmCompletion(taskId: string): Promise<void> {
     checkoutUrl = session.url;
 
     const service = createServiceClient();
-    await service.from("payments").upsert(
+    const { error: upsertError } = await service.from("payments").upsert(
       {
         task_id: taskId,
-        requester_id: updated.requester_id,
+        requester_id: task.requester_id,
         stripe_payment_intent_id: (session.payment_intent as string) ?? null,
         amount_cents: chargeCents,
-        currency: updated.currency,
+        currency: task.currency,
         status: "pending",
+        failure_message: null,
+        updated_at: new Date().toISOString(),
       },
       { onConflict: "task_id" }
     );
+    if (upsertError) throw upsertError;
   } catch (e) {
     console.error("Stripe checkout creation failed:", e);
-    // The transition to payout_pending already succeeded — don't throw a
-    // hard error over a payments-not-configured-yet condition. Redirect
-    // back with a flag the task page turns into a banner explaining an
-    // admin needs to resolve it once Stripe is connected.
+    // The task is already payout_pending. Don't throw a hard error: send the
+    // Requester back to the task page, which offers a "Pay now" retry.
     redirect(`/tasks/${taskId}?payment_error=1`);
   }
 
   redirect(checkoutUrl);
+}
+
+/**
+ * Lets the Requester pay for a task that is stuck in payout_pending because
+ * the first checkout never started, was abandoned, or failed. Refuses when
+ * the task is already paid, or when the last checkout may still be open.
+ */
+export async function retryPayment(taskId: string): Promise<void> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("You must be signed in.");
+
+  const { data: task } = await supabase.from("tasks").select("*").eq("id", taskId).maybeSingle();
+  if (!task || task.requester_id !== user.id) throw new Error("Task not found.");
+  if (task.status !== "payout_pending") redirect(`/tasks/${taskId}`);
+
+  const service = createServiceClient();
+  const { data: payment } = await service
+    .from("payments")
+    .select("status, updated_at")
+    .eq("task_id", taskId)
+    .maybeSingle();
+
+  if (payment?.status === "succeeded") redirect(`/tasks/${taskId}?paid=1`);
+  if (
+    payment?.status === "pending" &&
+    Date.now() - new Date(payment.updated_at).getTime() < RETRY_AFTER_MS
+  ) {
+    redirect(`/tasks/${taskId}?payment_open=1`);
+  }
+  if (payment && payment.status !== "pending" && payment.status !== "failed") {
+    // refunded / partially_refunded: an admin handles these.
+    redirect(`/tasks/${taskId}`);
+  }
+
+  await startCheckoutOrBail(task as Task);
 }
 
 export async function reportCompletionProblem(

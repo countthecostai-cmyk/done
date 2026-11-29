@@ -48,12 +48,42 @@ export async function POST(request: NextRequest) {
         const session = event.data.object as Stripe.Checkout.Session;
         const taskId = session.metadata?.task_id;
         if (!taskId) break;
+        const paymentIntentId = (session.payment_intent as string) ?? null;
+
+        // A Requester can start a new checkout for a stuck task ("Pay now"),
+        // so guard against a second paid session for a task that is already
+        // paid: never pay the Doer twice, and give the duplicate charge back.
+        const { data: existingPayment } = await supabase
+          .from("payments")
+          .select("status, stripe_payment_intent_id")
+          .eq("task_id", taskId)
+          .maybeSingle();
+        if (
+          existingPayment?.status === "succeeded" &&
+          existingPayment.stripe_payment_intent_id !== paymentIntentId
+        ) {
+          console.error(
+            `Duplicate paid checkout for task ${taskId} (payment intent ${paymentIntentId}); skipping payout.`
+          );
+          if (paymentIntentId) {
+            try {
+              await stripe.refunds.create({
+                payment_intent: paymentIntentId,
+                metadata: { task_id: taskId, reason: "duplicate_checkout" },
+              });
+            } catch (refundErr) {
+              console.error("Refund of duplicate checkout failed:", refundErr);
+            }
+          }
+          break;
+        }
 
         await supabase
           .from("payments")
           .update({
             status: "succeeded",
-            stripe_payment_intent_id: (session.payment_intent as string) ?? null,
+            stripe_payment_intent_id: paymentIntentId,
+            failure_message: null,
           })
           .eq("task_id", taskId);
 
@@ -148,7 +178,9 @@ export async function POST(request: NextRequest) {
             status: "failed",
             failure_message: pi.last_payment_error?.message ?? "Payment failed",
           })
-          .eq("task_id", taskId);
+          .eq("task_id", taskId)
+          // A failed attempt from an older checkout must not undo a success.
+          .neq("status", "succeeded");
         break;
       }
 

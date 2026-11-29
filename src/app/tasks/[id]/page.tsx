@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { TaskActions } from "@/components/TaskActions";
+import { retryPayment } from "@/app/tasks/actions";
 import { PromoCodeForm } from "@/components/PromoCodeForm";
 import { TaskDetailRealtime } from "@/components/Realtime";
 import { TaskMessages } from "@/components/TaskMessages";
@@ -8,6 +9,7 @@ import { STATUS_LABELS, PROMO_LOCKED_STATUSES, type TaskStatus } from "@/lib/tas
 import { formatChargeBreakdown } from "@/lib/pricing";
 import type {
   Message,
+  Payment,
   Profile,
   Review,
   Task,
@@ -22,10 +24,10 @@ export default async function TaskDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ payment_error?: string; paid?: string }>;
+  searchParams: Promise<{ payment_error?: string; paid?: string; payment_open?: string }>;
 }) {
   const { id } = await params;
-  const { payment_error, paid } = await searchParams;
+  const { payment_error, paid, payment_open } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -49,7 +51,7 @@ export default async function TaskDetailPage({
   const isRequester = task.requester_id === user.id;
   if (!isRequester) notFound(); // this app is Requester-only; nothing else to show them here
 
-  const [{ data: history }, { data: existingReview }, { data: messages }] = await Promise.all([
+  const [{ data: history }, { data: existingReview }, { data: messages }, { data: payment }] = await Promise.all([
     supabase
       .from("task_status_history")
       .select("*")
@@ -59,7 +61,15 @@ export default async function TaskDetailPage({
     task.doer_id
       ? supabase.from("messages").select("*").eq("task_id", id).order("created_at", { ascending: true })
       : Promise.resolve({ data: [] as Message[] }),
+    task.status === "payout_pending"
+      ? supabase.from("payments").select("status, failure_message").eq("task_id", id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
+
+  // A confirmed task whose payment never went through (checkout couldn't
+  // start, was abandoned, or the card failed) can be paid again from here.
+  const paymentRow = payment as Pick<Payment, "status" | "failure_message"> | null;
+  const needsPayment = task.status === "payout_pending" && paymentRow?.status !== "succeeded";
 
   let photoUrl: string | null = null;
   if (task.completion_photo_url) {
@@ -80,8 +90,14 @@ export default async function TaskDetailPage({
       )}
       {payment_error && (
         <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          This task is confirmed, but payment couldn&apos;t be started automatically (Stripe isn&apos;t
-          connected yet). An admin will need to resolve payment for this task manually.
+          This task is confirmed, but we couldn&apos;t start the payment just now. Please try again
+          with Pay now below.
+        </div>
+      )}
+      {payment_open && (
+        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Your last checkout is still open. Finish it in the Stripe tab, or try Pay now again in
+          about half an hour.
         </div>
       )}
 
@@ -129,6 +145,22 @@ export default async function TaskDetailPage({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={photoUrl} alt="Completion proof" className="w-full rounded-lg border border-neutral-200" />
           {task.completion_note && <p className="mt-2 text-sm text-neutral-600">{task.completion_note}</p>}
+        </div>
+      )}
+
+      {needsPayment && (
+        <div className="mb-6 space-y-2">
+          {paymentRow?.status === "failed" && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+              Your last payment didn&apos;t go through
+              {paymentRow.failure_message ? `: ${paymentRow.failure_message}` : "."}
+            </p>
+          )}
+          <form action={retryPayment.bind(null, task.id)}>
+            <button className="w-full rounded-lg bg-green-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-green-700">
+              Pay now
+            </button>
+          </form>
         </div>
       )}
 
