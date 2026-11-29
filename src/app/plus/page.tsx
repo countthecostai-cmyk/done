@@ -9,16 +9,16 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Done Plus",
-  description: "No service fee, priority matching and 5% credit back on every task, for $9.99 a month.",
+  description: "No service fee, priority matching and 5% credit back on every job, for $9.99 a month.",
 };
 
 const BENEFITS = [
   {
     title: "No service fee",
-    body: `Skip the ${Math.round(SERVICE_FEE_RATE * 100)}% service fee (${formatCents(SERVICE_FEE_MIN_CENTS)} minimum) on every task.`,
+    body: `Skip the ${Math.round(SERVICE_FEE_RATE * 100)}% service fee (${formatCents(SERVICE_FEE_MIN_CENTS)} minimum) on every job.`,
   },
-  { title: "Priority matching", body: "Your tasks go to the top of the list Doers see." },
-  { title: "5% credit back", body: "Earn 5% of every task as credit, applied automatically to your next one." },
+  { title: "Priority matching", body: "Your jobs go to the top of the list Doers see." },
+  { title: "5% credit back", body: "Earn 5% of every job as credit, applied automatically to your next one." },
 ];
 
 export default async function PlusPage({
@@ -90,7 +90,7 @@ export default async function PlusPage({
         <div className="space-y-3">
           {status && status.creditBalanceCents > 0 && (
             <p className="text-sm text-neutral-600">
-              You have {formatCents(status.creditBalanceCents)} in credit. It still applies to your next task.
+              You have {formatCents(status.creditBalanceCents)} in credit. It still applies to your next job.
             </p>
           )}
           <form action={joinDonePlus}>

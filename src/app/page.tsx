@@ -7,15 +7,16 @@ export default function Home() {
         Need something done?
       </h1>
       <p className="mx-auto mt-4 max-w-xl text-lg text-neutral-600">
-        There&apos;s a Doer for that. Labor, errands, and on-demand personal
-        tasks — request it, get matched, get it done.
+        There&apos;s a Doer for that. Book someone nearby for moving help,
+        cleaning, yard work, errands, pet care and more. You only pay once the
+        job is done.
       </p>
       <div className="mt-8 flex justify-center gap-4">
         <Link
           href="/request/new"
           className="rounded-lg bg-neutral-900 px-6 py-3 text-sm font-medium text-white hover:bg-neutral-800"
         >
-          Request a task
+          Book a Doer
         </Link>
         <a
           href={process.env.NEXT_PUBLIC_DOER_APP_URL ?? "#"}

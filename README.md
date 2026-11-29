@@ -2,6 +2,11 @@
 
 *"Need something done? There's a Doer for that."*
 
+Done is a **local services marketplace**: customers book nearby people
+(Doers) to do real-world jobs like moving help, cleaning, yard work, errands
+and pet care, and pay through the app once the job is done. It is not
+task-management or to-do software; describe it as local help, on demand.
+
 This is the **customer-facing** app of the Done marketplace — one of three
 separate Next.js apps (Done = customer, Doer = worker, Done Admin = internal
 dashboard) that share ONE Supabase backend. See each repo's README for its

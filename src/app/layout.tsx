@@ -5,9 +5,9 @@ import { Nav } from "@/components/Nav";
 import { SkipLink } from "@/components/SkipLink";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://done.app";
-const title = "Done — There's a Doer for that";
+const title = "Done — Local help, on demand";
 const description =
-  "Done is a local on-demand task marketplace. Request labor, errands, or on-demand personal tasks and get matched with a Doer nearby.";
+  "Done is a local services marketplace. Book someone nearby, a Doer, for moving help, cleaning, yard work, errands, pet care and more. You only pay once the job is done.";
 
 const brandFont = Bricolage_Grotesque({
   subsets: ["latin"],
