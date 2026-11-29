@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { STATUS_LABELS } from "@/lib/task-state-machine";
-import { formatCents } from "@/lib/pricing";
+import { formatCents, totalChargeCents } from "@/lib/pricing";
 import type { Payment, Task, TaskType } from "@/lib/database.types";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +42,7 @@ export default async function ReceiptsPage() {
                 <th className="px-4 py-2 font-medium">Date</th>
                 <th className="px-4 py-2 font-medium">Task</th>
                 <th className="px-4 py-2 font-medium">Price</th>
+                <th className="px-4 py-2 font-medium">Service fee</th>
                 <th className="px-4 py-2 font-medium">Tip</th>
                 <th className="px-4 py-2 font-medium">Total</th>
                 <th className="px-4 py-2 font-medium">Payment status</th>
@@ -63,10 +64,25 @@ export default async function ReceiptsPage() {
                     </td>
                     <td className="px-4 py-3">{formatCents(task.price_cents, task.currency)}</td>
                     <td className="px-4 py-3">
+                      {(task.service_fee_cents ?? 0) > 0
+                        ? formatCents(task.service_fee_cents, task.currency)
+                        : task.is_plus
+                          ? "Plus"
+                          : "—"}
+                    </td>
+                    <td className="px-4 py-3">
                       {task.tip_cents > 0 ? formatCents(task.tip_cents, task.currency) : "—"}
                     </td>
                     <td className="px-4 py-3 font-medium">
-                      {formatCents(task.price_cents + task.tip_cents, task.currency)}
+                      {formatCents(
+                        payment?.status === "succeeded"
+                          ? payment.amount_cents
+                          : totalChargeCents(task.price_cents, task.tip_cents, task.discount_cents, {
+                              serviceFeeCents: task.service_fee_cents ?? 0,
+                              creditCents: task.credit_applied_cents ?? 0,
+                            }),
+                        task.currency
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       {payment ? (

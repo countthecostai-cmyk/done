@@ -5,6 +5,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { transitionTask } from "@/lib/task-transitions";
 import { notify } from "@/lib/notify";
 import { totalDoerPayoutCents } from "@/lib/pricing";
+import { PLUS_METADATA_KIND, syncPlusMembership } from "@/lib/plus";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,18 @@ export async function POST(request: NextRequest) {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
+
+        // Done Plus sign-up: record the membership, nothing else.
+        if (session.mode === "subscription" || session.metadata?.kind === PLUS_METADATA_KIND) {
+          const subId =
+            typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
+          if (subId) {
+            const subscription = await stripe.subscriptions.retrieve(subId);
+            await syncPlusMembership(subscription);
+          }
+          break;
+        }
+
         const taskId = session.metadata?.task_id;
         if (!taskId) break;
         const paymentIntentId = (session.payment_intent as string) ?? null;
@@ -86,6 +99,11 @@ export async function POST(request: NextRequest) {
             failure_message: null,
           })
           .eq("task_id", taskId);
+
+        // Done Plus members earn 5% of the task price as credit. Idempotent in
+        // the database, and best-effort: never block the Doer's payout on it.
+        const { error: creditErr } = await supabase.rpc("award_plus_credit", { p_task_id: taskId });
+        if (creditErr) console.error("Awarding Plus credit failed:", creditErr);
 
         const { data: task } = await supabase.from("tasks").select("*").eq("id", taskId).maybeSingle();
         if (!task || !task.doer_id) break;
@@ -181,6 +199,15 @@ export async function POST(request: NextRequest) {
           .eq("task_id", taskId)
           // A failed attempt from an older checkout must not undo a success.
           .neq("status", "succeeded");
+        break;
+      }
+
+      case "customer.subscription.created":
+      case "customer.subscription.updated":
+      case "customer.subscription.deleted": {
+        // Keeps Done Plus status current: renewals, failed payments,
+        // cancellations. Non-Plus subscriptions are ignored by the sync.
+        await syncPlusMembership(event.data.object as Stripe.Subscription);
         break;
       }
 

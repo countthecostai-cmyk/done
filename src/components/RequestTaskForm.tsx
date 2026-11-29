@@ -2,15 +2,17 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { createTask } from "@/app/request/actions";
-import { estimatePriceCents, formatCents } from "@/lib/pricing";
+import { estimatePriceCents, estimateServiceFeeCents, formatCents } from "@/lib/pricing";
 import type { Category, TaskType, TaskTypeAddon } from "@/lib/database.types";
 
 type TaskTypeWithAddons = TaskType & { task_type_addons: TaskTypeAddon[] };
 
 export function RequestTaskForm({
   categories,
+  isPlusMember = false,
 }: {
   categories: (Category & { task_types: TaskTypeWithAddons[] })[];
+  isPlusMember?: boolean;
 }) {
   const allTypes = useMemo(() => categories.flatMap((c) => c.task_types), [categories]);
   const [taskTypeId, setTaskTypeId] = useState(allTypes[0]?.id ?? "");
@@ -39,6 +41,7 @@ export function RequestTaskForm({
   const estimate = selectedType
     ? estimatePriceCents(selectedType, quantity, addonTotalCents)
     : 0;
+  const serviceFee = estimate > 0 ? estimateServiceFeeCents(estimate, isPlusMember) : 0;
   const needsQuantity =
     selectedType?.pricing_model === "hourly" ||
     selectedType?.pricing_model === "quantity" ||
@@ -186,9 +189,25 @@ export function RequestTaskForm({
         />
       </div>
 
-      <div className="flex items-center justify-between rounded-lg bg-neutral-50 px-4 py-3">
-        <span className="text-sm text-neutral-600">Estimated price</span>
-        <span className="text-lg font-semibold">{formatCents(estimate)}</span>
+      <div className="space-y-1 rounded-lg bg-neutral-50 px-4 py-3">
+        <div className="flex items-center justify-between text-sm text-neutral-600">
+          <span>Task price</span>
+          <span>{formatCents(estimate)}</span>
+        </div>
+        <div className="flex items-center justify-between text-sm text-neutral-600">
+          <span>Service fee</span>
+          <span>{isPlusMember ? "Free with Done Plus" : formatCents(serviceFee)}</span>
+        </div>
+        <div className="flex items-center justify-between pt-1">
+          <span className="text-sm text-neutral-600">Estimated total</span>
+          <span className="text-lg font-semibold">{formatCents(estimate + serviceFee)}</span>
+        </div>
+        {!isPlusMember && serviceFee > 0 && (
+          <p className="pt-1 text-xs text-neutral-500">
+            <a href="/plus" className="underline">Done Plus</a> members pay no service fee and get 5% back.
+          </p>
+        )}
+        <p className="pt-1 text-xs text-neutral-500">You&apos;re charged only after you confirm the task is done.</p>
       </div>
 
       {state?.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}

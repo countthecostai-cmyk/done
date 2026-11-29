@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { TaskActions } from "@/components/TaskActions";
@@ -126,8 +127,19 @@ export default async function TaskDetailPage({
         <div>
           <p className="text-neutral-500">Total</p>
           <p className="font-medium">
-            {formatChargeBreakdown(task.price_cents, task.tip_cents, task.currency, task.discount_cents)}
+            {formatChargeBreakdown(task.price_cents, task.tip_cents, task.currency, task.discount_cents, {
+              serviceFeeCents: task.service_fee_cents ?? 0,
+              creditCents: task.credit_applied_cents ?? 0,
+            })}
           </p>
+          {isRequester && (task.service_fee_cents ?? 0) > 0 && !["payout_completed", "cancelled", "refunded"].includes(task.status) && (
+            <p className="mt-1 text-xs text-neutral-500">
+              <Link href="/plus" className="underline">Done Plus</Link> members pay no service fee.
+            </p>
+          )}
+          {task.is_plus && (
+            <p className="mt-1 text-xs text-neutral-500">Done Plus: no service fee, priority matching.</p>
+          )}
         </div>
         <div>
           <p className="text-neutral-500">Doer</p>

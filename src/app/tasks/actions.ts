@@ -240,7 +240,33 @@ const RETRY_AFTER_MS = (CHECKOUT_TTL_SECONDS + 60) * 1000;
  */
 async function startCheckoutOrBail(task: Task): Promise<never> {
   const taskId = task.id;
-  const chargeCents = totalChargeCents(task.price_cents, task.tip_cents, task.discount_cents);
+  // The service fee is fixed by the database when the task moves to
+  // payout_pending (members pay none). Plus credit is applied here, by the
+  // database, so the charge below always matches what was reserved.
+  let serviceFeeCents = task.service_fee_cents ?? 0;
+  let creditCents = 0;
+  try {
+    const service = createServiceClient();
+    const { data: applied, error: creditError } = await service.rpc("apply_plus_credit", {
+      p_task_id: taskId,
+    });
+    if (creditError) throw creditError;
+    creditCents = typeof applied === "number" ? applied : 0;
+    const { data: fresh } = await service
+      .from("tasks")
+      .select("service_fee_cents")
+      .eq("id", taskId)
+      .maybeSingle();
+    if (fresh) serviceFeeCents = fresh.service_fee_cents ?? 0;
+  } catch (e) {
+    // Credit is a bonus: if it can't be applied, charge without it.
+    console.error("Applying Plus credit failed:", e);
+    creditCents = 0;
+  }
+  const chargeCents = totalChargeCents(task.price_cents, task.tip_cents, task.discount_cents, {
+    serviceFeeCents,
+    creditCents,
+  });
 
   let checkoutUrl: string;
   try {
@@ -255,7 +281,9 @@ async function startCheckoutOrBail(task: Task): Promise<never> {
             product_data: {
               name: [
                 task.title,
+                serviceFeeCents > 0 ? "incl. service fee" : null,
                 task.discount_cents > 0 ? `promo ${task.promo_code ?? ""} applied` : null,
+                creditCents > 0 ? "Plus credit applied" : null,
                 task.tip_cents > 0 ? "incl. tip" : null,
               ]
                 .filter(Boolean)
@@ -265,7 +293,11 @@ async function startCheckoutOrBail(task: Task): Promise<never> {
           quantity: 1,
         },
       ],
-      metadata: { task_id: taskId },
+      metadata: {
+        task_id: taskId,
+        service_fee_cents: String(serviceFeeCents),
+        credit_applied_cents: String(creditCents),
+      },
       payment_intent_data: { metadata: { task_id: taskId } },
       expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_TTL_SECONDS,
       success_url: `${process.env.NEXT_PUBLIC_SITE_URL}/tasks/${taskId}?paid=1`,
