@@ -7,8 +7,8 @@ import { execFileSync } from "node:child_process";
 const variant = process.argv[2] === "doer" ? "doer" : "done";
 const base = (process.argv[3] ?? "").replace(/\/$/, "");
 const V = {
-  done: { name: "Done", bg: "#0E1116", desc: "Need something done? There's a Doer for that." },
-  doer: { name: "Doer", bg: "#2E5BFF", desc: "Pick up tasks near you and get paid." },
+  done: { name: "Done", title: "Done — Local help, on demand", bg: "#0E1116", desc: "Local help, on demand. Book someone nearby for moving, cleaning, yard work, errands and more." },
+  doer: { name: "Doer", title: "Doer by Done — Earn doing local jobs", bg: "#2E5BFF", desc: "Earn doing local jobs near you. Pick the jobs you want and get paid." },
 }[variant];
 
 rmSync("public", { recursive: true, force: true });
@@ -49,7 +49,7 @@ writeFileSync("public/index.html", `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, shrink-to-fit=no" />
-    <title>${V.name}</title>
+    <title>${V.title}</title>
     <meta name="description" content="${V.desc}" />
     <meta name="theme-color" content="${V.bg}" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
