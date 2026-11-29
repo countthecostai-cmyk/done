@@ -44,7 +44,7 @@ export async function Nav() {
                 Dashboard
               </Link>
               <Link href="/request/new" className="text-neutral-600 hover:text-neutral-900">
-                Request a task
+                Book a Doer
               </Link>
               <Link href="/receipts" className="text-neutral-600 hover:text-neutral-900">
                 Receipts

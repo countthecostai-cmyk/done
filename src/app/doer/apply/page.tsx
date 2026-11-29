@@ -24,7 +24,7 @@ export default async function DoerApplyPage() {
     <div className="mx-auto max-w-lg px-6 py-10">
       <h1 className="mb-1 text-2xl font-semibold">Become a Doer</h1>
       <p className="mb-6 text-sm text-neutral-500">
-        Approved Doers see every open task in the pool — no toggle required to make jobs visible.
+        Tell us a bit about yourself. Once you’re approved, you’ll see open jobs near you and can start earning.
       </p>
 
       {profile ? (
@@ -45,7 +45,7 @@ function StatusCard({ status }: { status: DoerProfile["status"] }) {
     },
     approved: {
       title: "You're an approved Doer 🎉",
-      body: "Head to your dashboard to see open tasks, and connect payouts.",
+      body: "Head to your dashboard to see open jobs near you, and connect payouts.",
       tone: "border-green-200 bg-green-50 text-green-800",
     },
     rejected: {
