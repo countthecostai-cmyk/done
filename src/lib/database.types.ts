@@ -172,6 +172,11 @@ export interface Task {
   agreed_offer_id: string | null;
   /** Photos the Customer attached when posting, in the request-photos bucket (0020). */
   request_photo_paths?: string[];
+  /** Frozen copy of the task both sides agreed to (0021). Null until accepted. */
+  agreed_scope: import("@/lib/legal").AgreedScope | null;
+  agreed_scope_hash: string | null;
+  agreed_scope_at: string | null;
+  agreed_scope_version: number;
 }
 
 export type TaskOfferStatus = "pending" | "accepted" | "declined" | "countered" | "withdrawn" | "expired";
