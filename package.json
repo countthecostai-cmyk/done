@@ -45,7 +45,8 @@
     "lint": "eslint .",
     "export:web": "expo export --platform web --clear",
     "export:web:doer": "APP_VARIANT=doer expo export --platform web --clear",
-    "build:demo": "rm -rf web-dist && EXPO_PUBLIC_DEMO=1 expo export --platform web --clear --output-dir web-dist && APP_VARIANT=doer EXPO_PUBLIC_DEMO=1 EXPO_BASE_URL=/doer expo export --platform web --clear --output-dir web-dist/doer"
+    "build:demo": "rm -rf web-dist && EXPO_PUBLIC_DEMO=1 expo export --platform web --clear --output-dir web-dist && APP_VARIANT=doer EXPO_PUBLIC_DEMO=1 EXPO_BASE_URL=/doer expo export --platform web --clear --output-dir web-dist/doer",
+    "build:phone": "rm -rf phone-dist && node scripts/phone-web-public.mjs done && expo export --platform web --clear --output-dir phone-dist && node scripts/phone-web-public.mjs doer /doer && APP_VARIANT=doer EXPO_BASE_URL=/doer expo export --platform web --clear --output-dir phone-dist/doer && rm -rf public"
   },
   "private": true
 }

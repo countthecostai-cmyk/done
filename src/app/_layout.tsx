@@ -2,7 +2,7 @@ import * as Notifications from "expo-notifications";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Platform, View, useColorScheme } from "react-native";
 import { BrandLoader } from "@/components/Mark";
 import { Body, Button, H2 } from "@/components/ui";
@@ -30,6 +30,16 @@ function Gate() {
     if (ready) void SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
 
+  // Web (add-to-home-screen app): take over from the page's static splash
+  // and keep the animated loader up briefly, like a native launch.
+  const [launchDone, setLaunchDone] = useState(Platform.OS !== "web");
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    if (typeof document !== "undefined") document.getElementById("boot-splash")?.remove();
+    const t = setTimeout(() => setLaunchDone(true), 1600);
+    return () => clearTimeout(t);
+  }, []);
+
   // Phone alerts: register once signed in; tapping one opens the right place.
   useEffect(() => {
     if (!session) return;
@@ -43,7 +53,7 @@ function Gate() {
     return () => sub.remove();
   }, [session]);
 
-  if (!ready) {
+  if (!ready || !launchDone) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: VARIANT === "doer" ? BRAND.cobalt : BRAND.ink }}>
         <BrandLoader variant={VARIANT} size={112} />
