@@ -1,8 +1,9 @@
 {
   "framework": null,
   "installCommand": "npm ci",
-  "buildCommand": "npm run build:demo",
-  "outputDirectory": "web-dist",
+  "buildCommand": "npm run build:phone",
+  "outputDirectory": "phone-dist",
+  "git": { "deploymentEnabled": false },
   "rewrites": [
     { "source": "/doer/:path*", "destination": "/doer/index.html" },
     { "source": "/:path*", "destination": "/index.html" }

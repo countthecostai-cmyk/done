@@ -43,3 +43,5 @@ yarn-error.*
 dist-done/
 dist-doer/
 web-dist/
+phone-dist
+public
