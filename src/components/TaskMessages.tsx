@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeToTaskMessages } from "@/lib/realtime";
 import { sendMessage, markMessageRead } from "@/app/messages/actions";
+import { hasContactInfo } from "@/lib/contact-mask";
 import type { Message } from "@/lib/database.types";
 
 export function TaskMessages({
@@ -11,24 +12,33 @@ export function TaskMessages({
   currentUserId,
   otherPartyName,
   initialMessages,
+  notice,
 }: {
   taskId: string;
   currentUserId: string;
   otherPartyName: string;
   initialMessages: Message[];
+  /** Short line under the header on keeping the job and payment on Done. */
+  notice?: string;
 }) {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
+  const [draft, setDraft] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
   const boundAction = async (
     _prev: { error?: string } | undefined,
     formData: FormData
   ) => {
     const result = await sendMessage(taskId, formData);
-    if (!result.error) formEl.current?.reset();
+    if (!result.error) {
+      formEl.current?.reset();
+      setDraft("");
+    }
     return result;
   };
   const formEl = useRef<HTMLFormElement>(null);
   const [state, formAction, pending] = useActionState(boundAction, undefined);
+  // Display-only heads-up; the database hides these details on send anyway.
+  const draftHasContactInfo = hasContactInfo(draft);
 
   useEffect(() => {
     const supabase = createClient();
@@ -57,8 +67,9 @@ export function TaskMessages({
 
   return (
     <div className="rounded-lg border border-neutral-200 bg-white">
-      <div className="border-b border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-700">
-        Chat with {otherPartyName}
+      <div className="border-b border-neutral-200 px-4 py-2">
+        <p className="text-sm font-medium text-neutral-700">Chat with {otherPartyName}</p>
+        {notice && <p className="mt-0.5 text-xs text-neutral-500">{notice}</p>}
       </div>
       <div className="max-h-72 space-y-2 overflow-y-auto px-4 py-3">
         {messages.length === 0 && (
@@ -76,6 +87,7 @@ export function TaskMessages({
                 <p>{m.body}</p>
                 <p className={`mt-1 text-[10px] ${isMine ? "text-neutral-300" : "text-neutral-500"}`}>
                   {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  {m.contact_masked && " · contact details hidden"}
                 </p>
               </div>
             </div>
@@ -83,11 +95,19 @@ export function TaskMessages({
         })}
         <div ref={bottomRef} />
       </div>
+      {draftHasContactInfo && (
+        <p role="status" className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800">
+          Phone numbers, emails and payment apps are hidden in chat so the job stays covered by Done.
+          Anything you need for the job can happen right here.
+        </p>
+      )}
       <form ref={formEl} action={formAction} className="flex gap-2 border-t border-neutral-200 p-3">
         <input
           name="body"
           type="text"
           required
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
           placeholder="Type a message…"
           className="flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-sm"
         />

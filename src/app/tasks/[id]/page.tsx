@@ -6,6 +6,9 @@ import { retryPayment } from "@/app/tasks/actions";
 import { PromoCodeForm } from "@/components/PromoCodeForm";
 import { TaskDetailRealtime } from "@/components/Realtime";
 import { TaskMessages } from "@/components/TaskMessages";
+import { GuaranteeBadge } from "@/components/GuaranteeBadge";
+import { rebookTask } from "@/app/tasks/rebook/actions";
+import { TIER_LABELS, REBOOK_OFFER_HOURS, type DoerTier } from "@/lib/doer-tier";
 import { STATUS_LABELS, PROMO_LOCKED_STATUSES, type TaskStatus } from "@/lib/task-state-machine";
 import { formatChargeBreakdown } from "@/lib/pricing";
 import { isOverdueForExpiry, timeUntilExpiry, TASK_EXPIRY_HOURS } from "@/lib/task-expiry";
@@ -27,10 +30,16 @@ export default async function TaskDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ payment_error?: string; paid?: string; payment_open?: string }>;
+  searchParams: Promise<{
+    payment_error?: string;
+    paid?: string;
+    payment_open?: string;
+    rebooked?: string;
+    rebook_error?: string;
+  }>;
 }) {
   const { id } = await params;
-  const { payment_error, paid, payment_open } = await searchParams;
+  const { payment_error, paid, payment_open, rebooked, rebook_error } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -40,7 +49,9 @@ export default async function TaskDetailPage({
   const taskQuery = () =>
     supabase
       .from("tasks")
-      .select("*, task_types(*), requester:profiles!tasks_requester_id_fkey(*), doer:profiles!tasks_doer_id_fkey(*)")
+      .select(
+        "*, task_types(*), requester:profiles!tasks_requester_id_fkey(*), doer:profiles!tasks_doer_id_fkey(*), preferred:profiles!tasks_preferred_doer_id_fkey(full_name)"
+      )
       .eq("id", id)
       .maybeSingle();
 
@@ -58,12 +69,14 @@ export default async function TaskDetailPage({
     task_types: TaskType | null;
     requester: Profile | null;
     doer: Profile | null;
+    preferred: Pick<Profile, "full_name"> | null;
   };
 
   const isRequester = task.requester_id === user.id;
   if (!isRequester) notFound(); // this app is Requester-only; nothing else to show them here
 
-  const [{ data: history }, { data: existingReview }, { data: messages }, { data: payment }] = await Promise.all([
+  const doerForStats = task.doer_id ?? task.preferred_doer_id;
+  const [{ data: history }, { data: existingReview }, { data: messages }, { data: payment }, { data: doerStats }] = await Promise.all([
     supabase
       .from("task_status_history")
       .select("*")
@@ -73,8 +86,11 @@ export default async function TaskDetailPage({
     task.doer_id
       ? supabase.from("messages").select("*").eq("task_id", id).order("created_at", { ascending: true })
       : Promise.resolve({ data: [] as Message[] }),
-    task.status === "payout_pending"
+    task.doer_id
       ? supabase.from("payments").select("status, failure_message").eq("task_id", id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    doerForStats
+      ? supabase.rpc("doer_public_stats", { uid: doerForStats }).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
 
@@ -82,6 +98,12 @@ export default async function TaskDetailPage({
   // start, was abandoned, or the card failed) can be paid again from here.
   const paymentRow = payment as Pick<Payment, "status" | "failure_message"> | null;
   const needsPayment = task.status === "payout_pending" && paymentRow?.status !== "succeeded";
+  // Paid through Done: the Done Guarantee applies and the Doer can be rebooked.
+  const paidInApp = paymentRow?.status === "succeeded" || paymentRow?.status === "partially_refunded";
+  const stats = doerStats as { paid_jobs_count: number; rating_avg: number | null; tier: DoerTier } | null;
+  const offerOpen =
+    task.status === "matching" && !task.doer_id && !!task.preferred_until && new Date(task.preferred_until) > new Date();
+  const guaranteeOpenStatuses = ["requested", "matching", "accepted", "scheduled", "en_route", "arrived", "in_progress", "completed", "payout_pending", "payout_completed"];
 
   let photoUrl: string | null = null;
   if (task.completion_photo_url) {
@@ -104,6 +126,20 @@ export default async function TaskDetailPage({
         <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           This task is confirmed, but we couldn&apos;t start the payment just now. Please try again
           with Pay now below.
+        </div>
+      )}
+      {rebooked && (
+        <div className="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+          Booked again. We&apos;ve offered it to {task.preferred?.full_name ?? "your Doer"} first.
+        </div>
+      )}
+      {rebook_error && (
+        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          {rebook_error === "out_of_area"
+            ? "Done isn't available at this address anymore, so we couldn't book it again."
+            : rebook_error === "type_unavailable"
+              ? "This kind of task isn't offered right now, so we couldn't book it again."
+              : "We couldn't book this again just now. Please try again, or request a new task."}
         </div>
       )}
       {payment_open && (
@@ -144,8 +180,32 @@ export default async function TaskDetailPage({
         <div>
           <p className="text-neutral-500">Doer</p>
           <p className="font-medium">{task.doer?.full_name ?? "Finding a Doer…"}</p>
+          {task.doer_id && stats && (
+            <p className="mt-1 text-xs text-neutral-500">
+              {TIER_LABELS[stats.tier]}
+              {stats.paid_jobs_count > 0 &&
+                ` · ${stats.paid_jobs_count} paid job${stats.paid_jobs_count === 1 ? "" : "s"} on Done`}
+              {stats.rating_avg != null && ` · ${Number(stats.rating_avg).toFixed(1)}★`}
+            </p>
+          )}
+          {task.is_repeat_pair && (task.service_fee_cents ?? 0) > 0 && (
+            <p className="mt-1 text-xs text-green-700">Repeat-Doer rate: you pay a lower service fee.</p>
+          )}
         </div>
       </div>
+
+      {guaranteeOpenStatuses.includes(task.status) && (
+        <div className="mb-6">
+          <GuaranteeBadge variant="panel" covered={paidInApp} />
+        </div>
+      )}
+
+      {offerOpen && (
+        <p className="mb-6 rounded-lg bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
+          We&apos;ve offered this to {task.preferred?.full_name ?? "your Doer"} first. If they
+          don&apos;t accept within {REBOOK_OFFER_HOURS} hours of booking, it opens to every Doer.
+        </p>
+      )}
 
       {task.status === "matching" && !task.doer_id && task.expires_at && (
         <p className="mb-6 rounded-lg bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
@@ -217,6 +277,18 @@ export default async function TaskDetailPage({
             {(existingReview as Review).comment ? ` "${(existingReview as Review).comment}"` : ""}
           </p>
         )}
+        {paidInApp && task.doer_id && (
+          <form action={rebookTask.bind(null, task.id)} className="mt-3">
+            <button className="w-full rounded-lg border border-neutral-900 px-4 py-2.5 text-sm font-medium text-neutral-900 hover:bg-neutral-50">
+              Book {task.doer?.full_name?.split(" ")[0] ?? "this Doer"} again
+            </button>
+            <p className="mt-1 text-center text-xs text-neutral-500">
+              {task.is_plus
+                ? "Same job, offered to them first."
+                : "Same job, offered to them first, with a lower service fee."}
+            </p>
+          </form>
+        )}
       </div>
 
       {task.doer_id && (
@@ -226,6 +298,7 @@ export default async function TaskDetailPage({
             currentUserId={user.id}
             otherPartyName={task.doer?.full_name ?? "your Doer"}
             initialMessages={(messages as Message[]) ?? []}
+            notice="Keep chat and payment in Done to stay covered by the Done Guarantee. Phone numbers, emails and payment apps are hidden here."
           />
         </div>
       )}

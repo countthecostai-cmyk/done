@@ -12,6 +12,8 @@ import {
   SERVICE_FEE_MIN_CENTS,
   PLUS_PRICE_CENTS,
   estimateServiceFeeCents,
+  REPEAT_SERVICE_FEE_RATE,
+  REPEAT_SERVICE_FEE_MIN_CENTS,
   plusCreditCents,
   type TaskTypeForPricing,
 } from "./pricing";
@@ -239,7 +241,16 @@ describe("service fee (0016)", () => {
     expect(estimateServiceFeeCents(0, false)).toBe(0);
   });
 
+  it("is 4% with a $1 minimum for a repeat customer-Doer pair (0017)", () => {
+    expect(estimateServiceFeeCents(5000, false, true)).toBe(200);
+    expect(estimateServiceFeeCents(3500, false, true)).toBe(140);
+    expect(estimateServiceFeeCents(1000, false, true)).toBe(REPEAT_SERVICE_FEE_MIN_CENTS);
+    expect(estimateServiceFeeCents(5000, true, true)).toBe(0);
+  });
+
   it("matches the rates the database uses", () => {
+    expect(REPEAT_SERVICE_FEE_RATE).toBe(0.04);
+    expect(REPEAT_SERVICE_FEE_MIN_CENTS).toBe(100);
     expect(SERVICE_FEE_RATE).toBe(0.08);
     expect(PLUS_PRICE_CENTS).toBe(999);
   });
