@@ -166,6 +166,11 @@ export interface Task {
   expires_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Frozen copy of the task both sides agreed to (0017). Null until accepted. */
+  agreed_scope: import("@/lib/legal").AgreedScope | null;
+  agreed_scope_hash: string | null;
+  agreed_scope_at: string | null;
+  agreed_scope_version: number;
 }
 
 export interface TaskStatusHistoryRow {

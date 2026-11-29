@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { ProhibitedTasksList } from "@/components/ProhibitedTasksList";
 import { createTask } from "@/app/request/actions";
 import { estimatePriceCents, estimateServiceFeeCents, formatCents } from "@/lib/pricing";
 import type { Category, TaskType, TaskTypeAddon } from "@/lib/database.types";
@@ -179,8 +180,11 @@ export function RequestTaskForm({
 
       <div>
         <label className="block text-sm font-medium text-neutral-700" htmlFor="description">
-          Notes for your Doer (optional)
+          What exactly needs doing? (optional)
         </label>
+        <p className="mt-0.5 text-xs text-neutral-500">
+          Be specific. Your Doer agrees to this task and nothing more; anything extra has to be agreed in the app.
+        </p>
         <textarea
           id="description"
           name="description"
@@ -208,6 +212,17 @@ export function RequestTaskForm({
           </p>
         )}
         <p className="pt-1 text-xs text-neutral-500">You&apos;re charged only after you confirm the task is done.</p>
+      </div>
+
+      <div className="space-y-2 rounded-lg border border-neutral-200 px-4 py-3">
+        <label className="flex items-start gap-2 text-sm text-neutral-800">
+          <input type="checkbox" name="scope_ack" required className="mt-1" />
+          <span>
+            This task is exactly what I need done, and it isn&apos;t on Done&apos;s prohibited list. I understand only
+            this task is covered, and any change must be agreed in the app.
+          </span>
+        </label>
+        <ProhibitedTasksList />
       </div>
 
       {state?.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}

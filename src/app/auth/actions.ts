@@ -1,6 +1,8 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { CUSTOMER_TERMS_VERSION } from "@/lib/legal-content";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -18,13 +20,23 @@ export async function signUp(formData: FormData): Promise<{ error?: string }> {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
   const fullName = String(formData.get("full_name") ?? "").trim();
+  if (formData.get("accept_terms") !== "on") {
+    return { error: "Please agree to the Terms of Service to create an account." };
+  }
+  const userAgent = (await headers()).get("user-agent")?.slice(0, 500) ?? null;
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      data: { full_name: fullName || null },
+      // The on_auth_user_legal trigger (0017) turns these into a stamped,
+      // append-only legal_acceptances row for the new account.
+      data: {
+        full_name: fullName || null,
+        accepted_terms_version: CUSTOMER_TERMS_VERSION,
+        accepted_user_agent: userAgent,
+      },
       emailRedirectTo:
         (process.env.NEXT_PUBLIC_SITE_URL ?? "") + "/auth/callback",
     },

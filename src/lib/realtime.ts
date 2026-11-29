@@ -70,12 +70,24 @@ export function subscribeToTask<T = Record<string, unknown>>(
   taskId: string,
   onChange: ChangeHandler<T>
 ): () => void {
-  return subscribeToTable(client, {
+  const unsubTask = subscribeToTable(client, {
     table: "tasks",
     filter: `id=eq.${taskId}`,
     channelName: `task:${taskId}`,
     onChange,
   });
+  // Change requests (0017) live in their own table; a new or answered
+  // request should show up for the other party without a manual refresh.
+  const unsubChanges = subscribeToTable(client, {
+    table: "task_scope_changes",
+    filter: `task_id=eq.${taskId}`,
+    channelName: `task-scope-changes:${taskId}`,
+    onChange: onChange as ChangeHandler,
+  });
+  return () => {
+    unsubTask();
+    unsubChanges();
+  };
 }
 
 /** Every task belonging to a Requester — the Done (customer) dashboard/history list. */

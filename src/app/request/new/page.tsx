@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { RequestTaskForm } from "@/components/RequestTaskForm";
 import { getPlusStatus } from "@/lib/plus";
+import { hasCurrentAcceptance } from "@/lib/legal";
+import { AcceptAgreementForm } from "@/components/AcceptAgreementForm";
 import type { Category, TaskType, TaskTypeAddon } from "@/lib/database.types";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +16,16 @@ export default async function NewRequestPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/sign-in?next=/request/new");
+
+  // Accounts made before the Terms existed (or before a new version) accept
+  // here first; the database refuses a new task without it anyway (0017).
+  if (!(await hasCurrentAcceptance(supabase, user.id, "customer_terms"))) {
+    return (
+      <div className="px-6 py-10">
+        <AcceptAgreementForm document="customer_terms" redirectPath="/request/new" />
+      </div>
+    );
+  }
 
   const plus = await getPlusStatus(supabase, user.id);
   const { data: categories } = await supabase
