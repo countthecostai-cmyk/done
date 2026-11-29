@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { RequestTaskForm } from "@/components/RequestTaskForm";
+import { getPlusStatus } from "@/lib/plus";
 import type { Category, TaskType, TaskTypeAddon } from "@/lib/database.types";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export default async function NewRequestPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/sign-in?next=/request/new");
 
+  const plus = await getPlusStatus(supabase, user.id);
   const { data: categories } = await supabase
     .from("categories")
     .select("*, task_types(*, task_type_addons(*))")
@@ -46,7 +48,7 @@ export default async function NewRequestPage() {
           Car Wash Pickup will show up here automatically.
         </p>
       ) : (
-        <RequestTaskForm categories={categoriesWithTypes} />
+        <RequestTaskForm categories={categoriesWithTypes} isPlusMember={plus.isMember} />
       )}
     </div>
   );

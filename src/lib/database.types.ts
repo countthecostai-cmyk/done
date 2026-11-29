@@ -150,6 +150,12 @@ export interface Task {
   tip_cents: number;
   promo_code: string | null;
   discount_cents: number;
+  /** Customer service fee on top of price_cents (0016). 0 for Done Plus. Server-set only. */
+  service_fee_cents: number;
+  /** Requester was a Done Plus member when priced (priority matching, credit back). */
+  is_plus: boolean;
+  /** Done Plus credit applied to this task's charge at checkout. */
+  credit_applied_cents: number;
   currency: string;
   requires_photo_proof: boolean;
   completion_photo_url: string | null;
@@ -283,6 +289,27 @@ export interface DoerStripeAccount {
   details_submitted: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface PlusMembership {
+  user_id: string;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  status: string;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlusCreditLedgerRow {
+  id: string;
+  user_id: string;
+  task_id: string | null;
+  kind: "earned" | "redeemed" | "adjustment";
+  amount_cents: number;
+  note: string | null;
+  created_at: string;
 }
 
 // Minimal Database shape so @supabase/ssr's generics are satisfied.

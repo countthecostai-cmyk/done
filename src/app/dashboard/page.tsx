@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile, Task, TaskType } from "@/lib/database.types";
 import { ACTIVE_TASK_STATUSES, STATUS_LABELS } from "@/lib/task-state-machine";
-import { formatCents } from "@/lib/pricing";
+import { formatCents, totalChargeCents } from "@/lib/pricing";
 import { RequesterTasksRealtime } from "@/components/Realtime";
 
 export const dynamic = "force-dynamic";
@@ -84,7 +84,13 @@ function TaskList({ tasks, emptyLabel }: { tasks: TaskWithType[]; emptyLabel: st
             </div>
             <div className="text-right">
               <p className="text-sm font-medium text-neutral-900">
-                {formatCents(task.price_cents + task.tip_cents, task.currency)}
+                {formatCents(
+                  totalChargeCents(task.price_cents, task.tip_cents, task.discount_cents, {
+                    serviceFeeCents: task.service_fee_cents ?? 0,
+                    creditCents: task.credit_applied_cents ?? 0,
+                  }),
+                  task.currency
+                )}
               </p>
               <p className="text-xs text-neutral-500">{STATUS_LABELS[task.status]}</p>
             </div>

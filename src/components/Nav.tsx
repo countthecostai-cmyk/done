@@ -49,6 +49,9 @@ export async function Nav() {
               <Link href="/receipts" className="text-neutral-600 hover:text-neutral-900">
                 Receipts
               </Link>
+              <Link href="/plus" className="text-neutral-600 hover:text-neutral-900">
+                Done Plus
+              </Link>
               <Link href="/support" className="text-neutral-600 hover:text-neutral-900">
                 Support
               </Link>
