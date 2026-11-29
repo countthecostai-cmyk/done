@@ -1,0 +1,13 @@
+{
+  "cli": { "appVersionSource": "remote" },
+  "build": {
+    "done-preview": { "distribution": "internal", "env": { "APP_VARIANT": "done" } },
+    "doer-preview": { "distribution": "internal", "env": { "APP_VARIANT": "doer" } },
+    "done-production": { "autoIncrement": true, "env": { "APP_VARIANT": "done" } },
+    "doer-production": { "autoIncrement": true, "env": { "APP_VARIANT": "doer" } }
+  },
+  "submit": {
+    "done-production": {},
+    "doer-production": {}
+  }
+}
