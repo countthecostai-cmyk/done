@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 
 export function AuthForm({
@@ -62,6 +63,19 @@ export function AuthForm({
           className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
         />
       </div>
+      {mode === "sign-up" && (
+        <label className="flex items-start gap-2 text-sm text-neutral-700">
+          <input type="checkbox" name="accept_terms" required className="mt-1" />
+          <span>
+            I agree to the{" "}
+            <Link href="/terms" target="_blank" className="underline">
+              Terms of Service
+            </Link>
+            . I understand Done is a marketplace, Doers are independent, and only the task we both agree to in the app is
+            covered.
+          </span>
+        </label>
+      )}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       <button
         type="submit"

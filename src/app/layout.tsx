@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
+import { LegalFooter } from "@/components/LegalFooter";
 import { SkipLink } from "@/components/SkipLink";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://done.app";
@@ -44,6 +45,7 @@ export default function RootLayout({
         <main id="main-content" tabIndex={-1}>
           {children}
         </main>
+        <LegalFooter />
       </body>
     </html>
   );

@@ -4,6 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { transitionTask } from "@/lib/task-transitions";
 import { isZipInServiceArea } from "@/lib/service-area";
+import { findProhibitedReason } from "@/lib/prohibited";
+import { legalErrorMessage } from "@/lib/legal";
+import { headers } from "next/headers";
 import type { ServiceArea } from "@/lib/database.types";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -32,6 +35,9 @@ export async function createTask(
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
+  if (formData.get("scope_ack") !== "on") {
+    return { error: "Please confirm the task details and the prohibited-task rules." };
+  }
 
   const supabase = await createClient();
   const {
@@ -46,6 +52,15 @@ export async function createTask(
     .maybeSingle();
   if (taskTypeError || !taskType || !taskType.active) {
     return { error: "That task type is not available." };
+  }
+
+  // First-pass prohibited-task screen (lib/prohibited.ts). Obvious cases are
+  // stopped before any Doer sees them; reports and admin review catch the rest.
+  const prohibitedReason = findProhibitedReason(taskType.name, parsed.data.description);
+  if (prohibitedReason) {
+    return {
+      error: `This looks like ${prohibitedReason}, which isn't allowed on Done. Change the description, or contact support if we got it wrong.`,
+    };
   }
 
   // Service-area gate: zero active rows means the platform hasn't
@@ -100,6 +115,7 @@ export async function createTask(
     .single();
 
   if (insertError || !task) {
+    if (insertError?.hint) return { error: legalErrorMessage(insertError) };
     return { error: insertError?.message ?? "Could not create task." };
   }
 
@@ -110,10 +126,37 @@ export async function createTask(
     changed_by_user: user.id,
   });
 
+  const service = createServiceClient();
+
+  // The Customer's confirmation of this exact task (and the prohibited list),
+  // stamped and stored by the database. Without it the task can't be
+  // published (tasks_enforce_scope_on_status, 0017), so a failure here
+  // cancels the draft instead of leaving it stuck.
+  const userAgent = (await headers()).get("user-agent")?.slice(0, 500) ?? null;
+  const { error: ackError } = await supabase.rpc("record_task_scope_acceptance", {
+    p_task_id: task.id,
+    p_context: "task_post",
+    p_user_agent: userAgent,
+  });
+  if (ackError) {
+    try {
+      await transitionTask(service, {
+        taskId: task.id,
+        from: "requested",
+        to: "cancelled",
+        actor: "system",
+        changedByUser: null,
+        note: "Scope confirmation could not be recorded",
+      });
+    } catch (e) {
+      console.error("cancel after failed scope ack failed:", e);
+    }
+    return { error: legalErrorMessage(ackError) };
+  }
+
   // No quoting step for flat-priced task types yet — publish immediately.
   // This is a genuine system transition, so it goes through the
   // service-role client rather than the requester's RLS-scoped session.
-  const service = createServiceClient();
   try {
     await transitionTask(service, {
       taskId: task.id,

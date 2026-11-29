@@ -6,6 +6,10 @@ import { retryPayment } from "@/app/tasks/actions";
 import { PromoCodeForm } from "@/components/PromoCodeForm";
 import { TaskDetailRealtime } from "@/components/Realtime";
 import { TaskMessages } from "@/components/TaskMessages";
+import { AgreedScopeCard } from "@/components/AgreedScopeCard";
+import { ScopeChanges } from "@/components/ScopeChanges";
+import { ReportIncidentForm } from "@/components/ReportIncidentForm";
+import { SCOPE_CHANGE_OPEN_STATUSES, type TaskScopeChange } from "@/lib/legal";
 import { STATUS_LABELS, PROMO_LOCKED_STATUSES, type TaskStatus } from "@/lib/task-state-machine";
 import { formatChargeBreakdown } from "@/lib/pricing";
 import { isOverdueForExpiry, timeUntilExpiry, TASK_EXPIRY_HOURS } from "@/lib/task-expiry";
@@ -63,7 +67,7 @@ export default async function TaskDetailPage({
   const isRequester = task.requester_id === user.id;
   if (!isRequester) notFound(); // this app is Requester-only; nothing else to show them here
 
-  const [{ data: history }, { data: existingReview }, { data: messages }, { data: payment }] = await Promise.all([
+  const [{ data: history }, { data: existingReview }, { data: messages }, { data: payment }, { data: scopeChanges }] = await Promise.all([
     supabase
       .from("task_status_history")
       .select("*")
@@ -76,6 +80,9 @@ export default async function TaskDetailPage({
     task.status === "payout_pending"
       ? supabase.from("payments").select("status, failure_message").eq("task_id", id).maybeSingle()
       : Promise.resolve({ data: null }),
+    task.agreed_scope
+      ? supabase.from("task_scope_changes").select("*").eq("task_id", id).order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] as TaskScopeChange[] }),
   ]);
 
   // A confirmed task whose payment never went through (checkout couldn't
@@ -174,8 +181,26 @@ export default async function TaskDetailPage({
         </div>
       )}
 
-      {task.description && (
-        <p className="mb-6 rounded-lg bg-neutral-50 p-3 text-sm text-neutral-700">{task.description}</p>
+      {task.agreed_scope ? (
+        <div className="mb-6 space-y-3">
+          <AgreedScopeCard
+            scope={task.agreed_scope}
+            version={task.agreed_scope_version}
+            agreedAt={task.agreed_scope_at}
+            viewer="requester"
+          />
+          <ScopeChanges
+            taskId={task.id}
+            changes={(scopeChanges as TaskScopeChange[]) ?? []}
+            currentUserId={user.id}
+            canPropose={(SCOPE_CHANGE_OPEN_STATUSES as readonly string[]).includes(task.status)}
+            otherPartyName={task.doer?.full_name ?? "your Doer"}
+          />
+        </div>
+      ) : (
+        task.description && (
+          <p className="mb-6 rounded-lg bg-neutral-50 p-3 text-sm text-neutral-700">{task.description}</p>
+        )
       )}
 
       {photoUrl && (
@@ -229,6 +254,10 @@ export default async function TaskDetailPage({
           />
         </div>
       )}
+
+      <div className="mb-6">
+        <ReportIncidentForm taskId={task.id} />
+      </div>
 
       <div>
         <h2 className="mb-3 text-sm font-semibold text-neutral-700">Timeline</h2>
