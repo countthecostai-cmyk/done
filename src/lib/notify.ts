@@ -1,9 +1,11 @@
 import { createServiceClient } from "@/lib/supabase/service";
+import { sendPush } from "@/lib/push";
 
 /**
- * One fan-out function for all in-app notifications. SMS/email/push can be
- * added per-type later without touching any call site — don't build
- * channel-specific plumbing before there's a channel to wire up.
+ * One fan-out function for all notifications: an in-app row (bell + the
+ * phone apps' Alerts tab) and a phone push alert to any iPhone the user
+ * has signed in on. SMS/email can be added per-type later without touching
+ * any call site.
  */
 export async function notify(
   userId: string,
@@ -25,4 +27,5 @@ export async function notify(
     // over a notification write.
     console.error("notify() failed:", error.message);
   }
+  await sendPush(supabase, userId, title, body, { type, ...data });
 }
