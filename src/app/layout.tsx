@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
@@ -15,6 +15,13 @@ const brandFont = Bricolage_Grotesque({
   variable: "--font-bricolage",
   display: "swap",
 });
+
+// Light-only design: keep Safari's toolbar and built-in controls light even
+// when the phone is in dark mode.
+export const viewport: Viewport = {
+  themeColor: "#ffffff",
+  colorScheme: "light",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
