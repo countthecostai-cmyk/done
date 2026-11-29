@@ -10,6 +10,7 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-brand: var(--font-bricolage), var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -23,4 +24,61 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* ---------- Brand: Full Stop loading animations ---------- */
+.brand-t1,
+.brand-t2,
+.brand-t3,
+.brand-head {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.brand-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.brand-t1 { animation: brand-t1 2.6s cubic-bezier(.3,.7,.3,1) infinite; }
+.brand-t2 { animation: brand-t2 2.6s cubic-bezier(.3,.7,.3,1) infinite; }
+.brand-t3 { animation: brand-t3 2.6s cubic-bezier(.3,.7,.3,1) infinite; }
+@keyframes brand-t1 {
+  0% { opacity: 0; transform: scale(0); }
+  8% { opacity: 1; transform: scale(1); }
+  52% { transform: scale(1); }
+  66% { transform: scale(1.75); }
+  72% { transform: scale(1.5); }
+  92% { opacity: 1; transform: scale(1.5); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes brand-t2 {
+  0%, 10% { opacity: 0; transform: scale(0); }
+  18% { opacity: 1; transform: translateX(0) scale(1); }
+  52% { opacity: 1; transform: translateX(0); }
+  64% { opacity: 0; transform: translateX(-11px) scale(.6); }
+  100% { opacity: 0; }
+}
+@keyframes brand-t3 {
+  0%, 20% { opacity: 0; transform: scale(0); }
+  28% { opacity: 1; transform: translateX(0) scale(1); }
+  52% { opacity: 1; transform: translateX(0); }
+  64% { opacity: 0; transform: translateX(-22px) scale(.6); }
+  100% { opacity: 0; }
+}
+.brand-head { animation: brand-hop 1.5s cubic-bezier(.35,0,.25,1) infinite; }
+.brand-body { animation: brand-squash 1.5s ease-in-out infinite; }
+@keyframes brand-hop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-11px); }
+  62% { transform: translateY(0); }
+  70% { transform: translateY(1.5px) scale(1.12, .86); }
+  80% { transform: translateY(0) scale(1); }
+}
+@keyframes brand-squash {
+  0%, 60%, 86%, 100% { transform: scaleY(1); }
+  70% { transform: scaleY(.93); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-t1, .brand-t2, .brand-t3, .brand-head, .brand-body { animation: none; }
+  .brand-t2, .brand-t3 { opacity: 0; }
+  .brand-t1 { transform: scale(1.5); }
 }
