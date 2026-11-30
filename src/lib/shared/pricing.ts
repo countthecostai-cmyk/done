@@ -1,5 +1,6 @@
 /**
- * Display-only pricing preview. The AUTHORITATIVE calculation lives in the
+ * Display-only pricing preview for old fixed-price tasks (new tasks are
+ * priced by the Customer's offer, 0018). The AUTHORITATIVE calculation lives in the
  * database (compute_task_pricing + the tasks_recompute_pricing trigger in
  * supabase/migrations/0002_functions_rls.sql), which recomputes price_cents
  * on every insert/update from task_type + quantity + addons — a client
@@ -47,13 +48,38 @@ export function estimatePriceCents(
   return Math.max(price, taskType.min_price_cents);
 }
 
-export const PLATFORM_FEE_RATE = 0.2;
+/** Done's cut of the task price, taken from the Doer's side. Mirrors platform_fee_rate() in 0018_task_offers.sql. */
+export const PLATFORM_FEE_RATE = 0.15;
+
+/**
+ * Customer offers (0018): the Customer names their price, at least the task
+ * type's minimum (task_types.min_price_cents, never below
+ * MIN_OFFER_FLOOR_CENTS). Doers can counter. Mirrors min_offer_floor_cents(),
+ * max_offer_cents() and max_counter_rounds() in 0018 for display only; the
+ * database enforces them.
+ */
+export const MIN_OFFER_FLOOR_CENTS = 1000;
+export const MAX_OFFER_CENTS = 1_000_000;
+export const MAX_COUNTER_ROUNDS = 3;
+
+export function minOfferCents(taskType: { min_price_cents: number } | null | undefined): number {
+  return Math.max(taskType?.min_price_cents ?? 0, MIN_OFFER_FLOOR_CENTS);
+}
+
+/** Parse a dollar amount typed by a person ("45", "$45.50", "1,200") into cents. NaN if invalid. */
+export function dollarsToCents(input: string | number | null | undefined): number {
+  if (input === null || input === undefined) return NaN;
+  const cleaned = String(input).replace(/[$,\s]/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return NaN;
+  return Math.round(parseFloat(cleaned) * 100);
+}
 
 export function splitFee(priceCents: number): {
   platformFeeCents: number;
   doerPayoutCents: number;
 } {
-  const platformFeeCents = Math.floor(priceCents * PLATFORM_FEE_RATE);
+  // Integer math so the display matches the database exactly (no float drift).
+  const platformFeeCents = Math.floor((priceCents * Math.round(PLATFORM_FEE_RATE * 100)) / 100);
   return { platformFeeCents, doerPayoutCents: priceCents - platformFeeCents };
 }
 
@@ -72,18 +98,64 @@ export function formatCents(cents: number, currency = "usd"): string {
 export const MIN_CHARGE_CENTS = 50;
 
 /**
- * Total actually charged to the Requester (price + tip - promo discount).
- * Tip is 100% Doer-owned and never subject to the platform fee split — see
- * 0006_messaging_tips_availability_moderation.sql. A promo discount comes
- * entirely out of the platform's fee, never the Doer's payout — see
- * 0011_promotions.sql.
+ * Customer service fee, charged on top of the task price (never the tip) and
+ * kept 100% by Done; the Doer's split is unaffected. Done Plus members pay
+ * none. AUTHORITATIVE values live in the database (service_fee_rate,
+ * service_fee_min_cents, compute_service_fee_cents in
+ * supabase/migrations/0016_service_fee_done_plus.sql) and are stamped on the
+ * task as service_fee_cents; these mirror them for display. Change both in
+ * the same commit.
  */
-export function totalChargeCents(priceCents: number, tipCents: number, discountCents = 0): number {
-  const raw = priceCents + Math.max(tipCents, 0) - Math.max(discountCents, 0);
+export const SERVICE_FEE_RATE = 0.08;
+export const SERVICE_FEE_MIN_CENTS = 200;
+
+/** Done Plus: $9.99 a month. No service fee, priority matching, 5% credit back. */
+export const PLUS_PRICE_CENTS = 999;
+/** Mirrors plus_credit_rate() in 0016. */
+export const PLUS_CREDIT_RATE = 0.05;
+
+export function estimateServiceFeeCents(priceCents: number, isPlusMember: boolean): number {
+  if (isPlusMember || priceCents <= 0) return 0;
+  return Math.max(Math.round(priceCents * SERVICE_FEE_RATE), SERVICE_FEE_MIN_CENTS);
+}
+
+/** Credit a Plus member earns back on a paid task (mirrors award_plus_credit). */
+export function plusCreditCents(priceCents: number): number {
+  return Math.max(Math.floor(priceCents * PLUS_CREDIT_RATE), 0);
+}
+
+/** The optional extras on a charge beyond price, tip and promo. */
+export interface ChargeExtras {
+  /** tasks.service_fee_cents */
+  serviceFeeCents?: number;
+  /** tasks.credit_applied_cents (Done Plus credit) */
+  creditCents?: number;
+}
+
+/**
+ * Total actually charged to the Requester:
+ *   price + service fee + tip - promo discount - Plus credit.
+ * Tip is 100% Doer-owned and never subject to the platform fee split — see
+ * 0006_messaging_tips_availability_moderation.sql. A promo discount and Plus
+ * credit come entirely out of Done's share, never the Doer's payout — see
+ * 0011_promotions.sql and 0016_service_fee_done_plus.sql.
+ */
+export function totalChargeCents(
+  priceCents: number,
+  tipCents: number,
+  discountCents = 0,
+  extras: ChargeExtras = {}
+): number {
+  const raw =
+    priceCents +
+    Math.max(extras.serviceFeeCents ?? 0, 0) +
+    Math.max(tipCents, 0) -
+    Math.max(discountCents, 0) -
+    Math.max(extras.creditCents ?? 0, 0);
   return Math.max(raw, MIN_CHARGE_CENTS);
 }
 
-/** What the Doer actually receives for a task: their fee-split payout + 100% of the tip. Never reduced by a promo discount. */
+/** What the Doer actually receives for a task: their fee-split payout + 100% of the tip. Never reduced by a promo discount, service fee or Plus credit. */
 export function totalDoerPayoutCents(doerPayoutCents: number, tipCents: number): number {
   return doerPayoutCents + Math.max(tipCents, 0);
 }
@@ -92,14 +164,21 @@ export function formatChargeBreakdown(
   priceCents: number,
   tipCents: number,
   currency = "usd",
-  discountCents = 0
+  discountCents = 0,
+  extras: ChargeExtras = {}
 ): string {
-  if (tipCents <= 0 && discountCents <= 0) return formatCents(priceCents, currency);
+  const fee = extras.serviceFeeCents ?? 0;
+  const credit = extras.creditCents ?? 0;
+  if (tipCents <= 0 && discountCents <= 0 && fee <= 0 && credit <= 0) {
+    return formatCents(priceCents, currency);
+  }
   const parts = [formatCents(priceCents, currency)];
+  if (fee > 0) parts.push(`+ ${formatCents(fee, currency)} service fee`);
   if (discountCents > 0) parts.push(`- ${formatCents(discountCents, currency)} promo`);
+  if (credit > 0) parts.push(`- ${formatCents(credit, currency)} Plus credit`);
   if (tipCents > 0) parts.push(`+ ${formatCents(tipCents, currency)} tip`);
   return `${parts.join(" ")} = ${formatCents(
-    totalChargeCents(priceCents, tipCents, discountCents),
+    totalChargeCents(priceCents, tipCents, discountCents, extras),
     currency
   )}`;
 }

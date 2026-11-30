@@ -5,6 +5,7 @@ import { Pressable, Text, View } from "react-native";
 import { confirmAsk, showAlert, Body, Button, Card, Empty, ErrorText, Field, H1, H2, KV, Loading, Notice, Row, Screen, Small, StatusBadge } from "@/components/ui";
 import { LiveTracker } from "@/components/LiveTracker";
 import { CompletionPhoto, Messages, Timeline } from "@/features/shared/TaskParts";
+import { CustomerOffers } from "@/features/shared/Offers";
 import { callAction } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatCents } from "@/lib/format";
@@ -103,12 +104,29 @@ export function DoneTaskDetail({ id }: { id: string }) {
       <LiveTracker status={task.status} />
 
       <Card>
-        <KV k="Total" v={formatChargeBreakdown(task.price_cents, task.tip_cents, task.currency, task.discount_cents)} />
+        <KV
+          k="Total"
+          v={formatChargeBreakdown(task.price_cents, task.tip_cents, task.currency, task.discount_cents, {
+            serviceFeeCents: task.service_fee_cents ?? 0,
+            creditCents: task.credit_applied_cents ?? 0,
+          })}
+        />
         <KV k="Doer" v={task.doer?.full_name ?? "Finding a Doer…"} />
         {task.quantity != null && task.task_types?.unit_label ? (
           <KV k="Quantity" v={`${task.quantity} ${task.task_types.unit_label}${task.quantity === 1 ? "" : "s"}`} />
         ) : null}
       </Card>
+
+      {task.offer_cents != null && ["matching", "expired"].includes(task.status) && !task.doer_id && (
+        <CustomerOffers
+          taskId={task.id}
+          offerCents={task.offer_cents}
+          canNegotiate={task.status === "matching"}
+          canRaise
+          isPlus={task.is_plus}
+          onChange={() => void load()}
+        />
+      )}
 
       {task.description ? (
         <Card>
@@ -132,7 +150,13 @@ export function DoneTaskDetail({ id }: { id: string }) {
       {task.status === "completed" && (
         <>
           <TipBox task={task} onDone={load} />
-          <AsyncButton title={`Confirm & pay ${formatCents(totalChargeCents(task.price_cents, task.tip_cents, task.discount_cents), task.currency)}`} onPress={() => pay("confirm-and-pay")} />
+          <AsyncButton title={`Confirm & pay ${formatCents(
+            totalChargeCents(task.price_cents, task.tip_cents, task.discount_cents, {
+              serviceFeeCents: task.service_fee_cents ?? 0,
+              creditCents: task.credit_applied_cents ?? 0,
+            }),
+            task.currency
+          )}`} onPress={() => pay("confirm-and-pay")} />
           <ReportProblem taskId={id} onDone={load} />
         </>
       )}
