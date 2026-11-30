@@ -10,12 +10,17 @@ type TaskTypeWithAddons = TaskType & { task_type_addons: TaskTypeAddon[] };
 export function RequestTaskForm({
   categories,
   isPlusMember = false,
+  initialTaskTypeSlug,
 }: {
   categories: (Category & { task_types: TaskTypeWithAddons[] })[];
   isPlusMember?: boolean;
+  /** Preselect this task type (from a home-page tile). Unknown slugs fall back to the first type. */
+  initialTaskTypeSlug?: string;
 }) {
   const allTypes = useMemo(() => categories.flatMap((c) => c.task_types), [categories]);
-  const [taskTypeId, setTaskTypeId] = useState(allTypes[0]?.id ?? "");
+  const [taskTypeId, setTaskTypeId] = useState(
+    allTypes.find((t) => t.slug === initialTaskTypeSlug)?.id ?? allTypes[0]?.id ?? ""
+  );
   const [quantity, setQuantity] = useState(1);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [state, formAction, pending] = useActionState(createTask, undefined);
@@ -70,8 +75,8 @@ export function RequestTaskForm({
                       key={type.id}
                       className={`flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2 text-sm ${
                         taskTypeId === type.id
-                          ? "border-neutral-900 bg-neutral-50"
-                          : "border-neutral-200"
+                          ? "border-cobalt bg-cobalt-50 ring-1 ring-cobalt"
+                          : "border-neutral-200 hover:border-neutral-300"
                       }`}
                     >
                       <span>
@@ -215,7 +220,7 @@ export function RequestTaskForm({
       <button
         type="submit"
         disabled={pending || !taskTypeId}
-        className="w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+        className="w-full rounded-lg bg-cobalt px-4 py-2.5 text-sm font-semibold text-white hover:bg-cobalt-dark disabled:opacity-50"
       >
         {pending ? "Submitting…" : "Request task"}
       </button>

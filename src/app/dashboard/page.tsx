@@ -40,7 +40,7 @@ export default async function DashboardPage() {
         </h1>
         <Link
           href="/request/new"
-          className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+          className="rounded-lg bg-cobalt px-4 py-2 text-sm font-medium text-white hover:bg-cobalt-dark"
         >
           + New request
         </Link>
@@ -66,15 +66,19 @@ export default async function DashboardPage() {
 
 function TaskList({ tasks, emptyLabel }: { tasks: TaskWithType[]; emptyLabel: string }) {
   if (tasks.length === 0) {
-    return <p className="text-sm text-neutral-500">{emptyLabel}</p>;
+    return (
+      <p className="rounded-2xl border border-dashed border-neutral-300 bg-white px-4 py-6 text-center text-sm text-neutral-500">
+        {emptyLabel}
+      </p>
+    );
   }
   return (
-    <ul className="divide-y divide-neutral-200 overflow-hidden rounded-lg border border-neutral-200 bg-white">
+    <ul className="divide-y divide-neutral-200 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
       {tasks.map((task) => (
         <li key={task.id}>
           <Link
             href={`/tasks/${task.id}`}
-            className="flex items-center justify-between px-4 py-3 hover:bg-neutral-50"
+            className="flex items-center justify-between px-4 py-3.5 transition hover:bg-cobalt-50/50"
           >
             <div>
               <p className="font-medium text-neutral-900">
@@ -92,11 +96,26 @@ function TaskList({ tasks, emptyLabel }: { tasks: TaskWithType[]; emptyLabel: st
                   task.currency
                 )}
               </p>
-              <p className="text-xs text-neutral-500">{STATUS_LABELS[task.status]}</p>
+              <p className="mt-1">
+                <StatusPill status={task.status} />
+              </p>
             </div>
           </Link>
         </li>
       ))}
     </ul>
+  );
+}
+
+function StatusPill({ status }: { status: TaskWithType["status"] }) {
+  const tone = ["completed", "payout_pending", "payout_completed"].includes(status)
+    ? "bg-emerald-50 text-emerald-700"
+    : ["cancelled", "declined", "expired", "refunded", "disputed"].includes(status)
+      ? "bg-neutral-100 text-neutral-600"
+      : "bg-cobalt-50 text-cobalt-dark";
+  return (
+    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>
+      {STATUS_LABELS[status]}
+    </span>
   );
 }

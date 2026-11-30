@@ -66,7 +66,7 @@ export default async function PlusPage({
       {!user ? (
         <Link
           href="/sign-in?next=/plus"
-          className="block w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-neutral-800"
+          className="block w-full rounded-lg bg-cobalt px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-cobalt-dark"
         >
           Sign in to join
         </Link>
@@ -94,7 +94,7 @@ export default async function PlusPage({
             </p>
           )}
           <form action={joinDonePlus}>
-            <button className="w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800">
+            <button className="w-full rounded-lg bg-cobalt px-4 py-2.5 text-sm font-medium text-white hover:bg-cobalt-dark">
               Join Done Plus for {formatCents(PLUS_PRICE_CENTS)}/month
             </button>
           </form>

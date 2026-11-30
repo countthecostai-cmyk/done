@@ -8,12 +8,20 @@ export const dynamic = "force-dynamic";
 
 type TaskTypeWithAddons = TaskType & { task_type_addons: TaskTypeAddon[] };
 
-export default async function NewRequestPage() {
+export default async function NewRequestPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ type?: string }>;
+}) {
+  const { type: typeSlug } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/sign-in?next=/request/new");
+  if (!user) {
+    const next = typeSlug ? `/request/new?type=${encodeURIComponent(typeSlug)}` : "/request/new";
+    redirect(`/sign-in?next=${encodeURIComponent(next)}`);
+  }
 
   const plus = await getPlusStatus(supabase, user.id);
   const { data: categories } = await supabase
@@ -48,7 +56,11 @@ export default async function NewRequestPage() {
           Car Wash Pickup will show up here automatically.
         </p>
       ) : (
-        <RequestTaskForm categories={categoriesWithTypes} isPlusMember={plus.isMember} />
+        <RequestTaskForm
+          categories={categoriesWithTypes}
+          isPlusMember={plus.isMember}
+          initialTaskTypeSlug={typeSlug}
+        />
       )}
     </div>
   );
