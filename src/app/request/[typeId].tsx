@@ -114,7 +114,7 @@ export default function RequestScreen() {
       </Card>
 
       <ErrorText>{error}</ErrorText>
-      <Button title="Post task" onPress={submit} loading={busy} />
+      <Button title="Get it done" onPress={submit} loading={busy} />
       <Small>Approved Doers near you can see the address so they can decide whether to take the task.</Small>
     </Screen>
   );
