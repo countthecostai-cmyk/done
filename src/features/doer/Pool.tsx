@@ -1,13 +1,17 @@
 import { router, Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Switch, View } from "react-native";
+import { Linking, Switch, View } from "react-native";
 import { Body, Button, Card, Empty, H2, Notice, Row, Screen, Small } from "@/components/ui";
 import { TaskRow, type TaskListItem } from "@/components/TaskRow";
 import { callAction } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { API_URL } from "@/lib/env";
 import { useRealtime } from "@/lib/realtime";
 import { ACTIVE_TASK_STATUSES } from "@/lib/shared/task-state-machine";
 import { supabase } from "@/lib/supabase";
+
+/** Checks live on the Doer website (ID check, registry search, background check). */
+const openChecks = () => void Linking.openURL(`${API_URL}/doer/verify`);
 
 const SELECT = "id, title, status, address, zip_code, price_cents, doer_payout_cents, tip_cents, currency, created_at, updated_at, task_types(name)";
 
@@ -66,7 +70,7 @@ export function DoerHome() {
       {!doerProfile && (
         <Card>
           <H2>Become a Doer</H2>
-          <Body muted>Apply once, get approved, then pick up paid jobs near you and get paid through Stripe.</Body>
+          <Body muted>Free to start. Apply, verify your ID with a quick selfie, and pick up paid jobs near you once you&apos;re approved.</Body>
           <Button title="Apply to be a Doer" onPress={() => router.push("/apply")} />
         </Card>
       )}
@@ -76,6 +80,18 @@ export function DoerHome() {
             ? "Your application is in review. You'll get an alert the moment you're approved."
             : `Your Doer account is ${doerProfile.status}.${doerProfile.suspended_reason ? ` ${doerProfile.suspended_reason}` : ""}`}
         </Notice>
+      )}
+      {doerProfile?.status === "pending" && !doerProfile.identity_verified && (
+        <Button title="Verify my ID (free)" kind="secondary" onPress={openChecks} />
+      )}
+      {approved && doerProfile?.background_check_status !== "clear" && (
+        <Card>
+          <Small>
+            Until your full background check clears, you can take every job except in-home jobs and jobs with kids,
+            seniors, pets left alone, or driving people. The check is paid from your first payouts.
+          </Small>
+          <Button title="See your checks" kind="secondary" onPress={openChecks} />
+        </Card>
       )}
 
       {approved && (
