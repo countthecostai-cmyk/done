@@ -3,13 +3,14 @@ import { Image } from "expo-image";
 import { Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Platform, View } from "react-native";
-import { confirmAsk, showAlert, Body, Button, Card, Empty, ErrorText, Field, H1, H2, KV, Loading, Notice, Row, Screen, Small, StatusBadge } from "@/components/ui";
+import { confirmAsk, showAlert, Body, Button, Card, Checkbox, Empty, ErrorText, Field, H1, H2, KV, Loading, Notice, Row, Screen, Small, StatusBadge } from "@/components/ui";
 import { LiveTracker } from "@/components/LiveTracker";
 import { CompletionPhoto, Messages, Timeline } from "@/features/shared/TaskParts";
 import { DoerOffers } from "@/features/shared/Offers";
 import { callAction, callActionWithPhoto } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatCents, shortDateTime } from "@/lib/format";
+import { confirmScope, hasScopeAck, PROHIBITED_SUMMARY } from "@/lib/legal";
 import { useRealtime } from "@/lib/realtime";
 import { totalDoerPayoutCents } from "@/lib/shared/pricing";
 import type { Task, TaskType } from "@/lib/shared/database.types";
@@ -34,6 +35,9 @@ export function DoerTaskDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Whether this Doer has confirmed the task as it is now (undefined while checking).
+  const [scopeOk, setScopeOk] = useState<boolean | undefined>(undefined);
+  const [scopeTick, setScopeTick] = useState(false);
 
   const load = useCallback(async () => {
     const { data } = await supabase()
@@ -41,7 +45,9 @@ export function DoerTaskDetail({ id }: { id: string }) {
       .select("*, task_types(*), requester:profiles!tasks_requester_id_fkey(full_name)")
       .eq("id", id)
       .maybeSingle();
-    setTask((data as FullTask | null) ?? null);
+    const t = (data as FullTask | null) ?? null;
+    setTask(t);
+    if (t && !t.doer_id && t.status === "matching") setScopeOk(await hasScopeAck(id));
   }, [id]);
   useEffect(() => {
     void load();
@@ -67,7 +73,20 @@ export function DoerTaskDetail({ id }: { id: string }) {
     );
 
   const isMine = task.doer_id === userId;
-  const canClaim = doerProfile?.status === "approved" && !task.doer_id && task.status === "matching";
+  const openToMe = doerProfile?.status === "approved" && !task.doer_id && task.status === "matching";
+  const needsScope = openToMe && scopeOk === false;
+  const canClaim = openToMe && scopeOk === true;
+
+  async function confirm() {
+    if (!scopeTick) return setError("Tick the box to confirm you'll do only this task.");
+    setBusy("confirm-scope");
+    setError(null);
+    const err = await confirmScope(id);
+    setBusy(null);
+    if (err) return setError(err);
+    setScopeTick(false);
+    await load();
+  }
   const earn = totalDoerPayoutCents(task.doer_payout_cents, task.tip_cents);
   const requesterFirst = task.requester?.full_name?.split(" ")[0] ?? "the Requester";
 
@@ -111,6 +130,17 @@ export function DoerTaskDetail({ id }: { id: string }) {
       {task.requires_photo_proof && <Small>This job needs a completion photo before it can be marked done.</Small>}
 
       {error && <Notice tone="error">{error}</Notice>}
+
+      {needsScope && (
+        <Card>
+          <Checkbox checked={scopeTick} onChange={setScopeTick}>
+            I&apos;ll do only the task described above, as an independent contractor. Anything extra has to be agreed in the
+            app first, and I won&apos;t do anything on Done&apos;s prohibited list.
+          </Checkbox>
+          <Small>{PROHIBITED_SUMMARY}</Small>
+          <Button title="Confirm task details" onPress={() => void confirm()} loading={busy === "confirm-scope"} />
+        </Card>
+      )}
 
       {canClaim && task.offer_cents != null && userId && (
         <DoerOffers

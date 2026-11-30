@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { Platform, View, useColorScheme } from "react-native";
 import { BrandLoader } from "@/components/Mark";
 import { Body, Button, H2 } from "@/components/ui";
+import { AgreementGate } from "@/features/shared/AgreementGate";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { VARIANT } from "@/lib/env";
+import { missingAgreements, type AgreementDoc } from "@/lib/legal";
 import { registerForPush } from "@/lib/push";
 import { BRAND, usePalette } from "@/lib/theme";
 
@@ -22,7 +24,7 @@ export default function RootLayout() {
 }
 
 function Gate() {
-  const { ready, bootError, session, retryBoot } = useAuth();
+  const { ready, bootError, session, userId, retryBoot } = useAuth();
   const scheme = useColorScheme();
   const c = usePalette();
 
@@ -53,7 +55,22 @@ function Gate() {
     return () => sub.remove();
   }, [session]);
 
-  if (!ready || !launchDone) {
+  // Agreements: a signed-in person must have agreed to the current Terms
+  // (and, for Doers, the Doer Agreement) before using the app.
+  const [missing, setMissing] = useState<{ user: string; docs: AgreementDoc[] } | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    void missingAgreements(userId).then((docs) => {
+      if (live) setMissing({ user: userId, docs });
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+  const agreementsChecked = !userId || missing?.user === userId;
+
+  if (!ready || !launchDone || (session && !bootError && !agreementsChecked)) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: VARIANT === "doer" ? BRAND.cobalt : BRAND.ink }}>
         <BrandLoader variant={VARIANT} size={112} />
@@ -68,6 +85,15 @@ function Gate() {
         <Body muted style={{ textAlign: "center" }}>{bootError}</Body>
         <Button title="Try again" onPress={retryBoot} />
       </View>
+    );
+  }
+
+  if (session && userId && missing && missing.user === userId && missing.docs.length > 0) {
+    return (
+      <ThemeProvider value={scheme === "dark" ? DarkTheme : DefaultTheme}>
+        <StatusBar style="auto" />
+        <AgreementGate missing={missing.docs} onDone={() => setMissing({ user: userId, docs: [] })} />
+      </ThemeProvider>
     );
   }
 

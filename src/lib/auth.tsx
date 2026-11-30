@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { initSupabase, supabase, siteUrl } from "./supabase";
 import type { DoerProfile, Profile } from "./shared/database.types";
 import { IS_DOER } from "./env";
+import { signupAgreementMetadata } from "./legal";
 
 type AuthState = {
   ready: boolean;
@@ -95,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data, error } = await supabase().auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: fullName.trim() || null }, emailRedirectTo: `${siteUrl}/auth/callback` },
+          options: { data: { full_name: fullName.trim() || null, ...signupAgreementMetadata() }, emailRedirectTo: `${siteUrl}/auth/callback` },
         });
         if (error) return { error: friendlyAuthError(error.message), needsConfirm: false };
         return { error: null, needsConfirm: !data.session };
