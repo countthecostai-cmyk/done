@@ -6,7 +6,7 @@ import type { TaskStatus } from "@/lib/task-state-machine";
 
 const STEPS = [
   { key: "requested", label: "Requested" },
-  { key: "matched", label: "Doer matched" },
+  { key: "matched", label: "Matched" },
   { key: "en_route", label: "On the way" },
   { key: "arrived", label: "Arrived" },
   { key: "in_progress", label: "Working" },
@@ -41,7 +41,28 @@ const HEADLINE: Partial<Record<TaskStatus, string>> = {
   payout_completed: "Job done",
 };
 
-export function LiveJobTracker({ status }: { status: TaskStatus }) {
+const DOER_HEADLINE: Partial<Record<TaskStatus, string>> = {
+  requested: "Open job",
+  matching: "Open job",
+  quoted: "Quote sent",
+  accepted: "You're booked",
+  scheduled: "You're booked",
+  en_route: "You're on the way",
+  arrived: "You've arrived",
+  in_progress: "Job underway",
+  completed: "Job done",
+  payout_pending: "Job done, payout on its way",
+  payout_completed: "Job done and paid",
+};
+
+/** Shared by the Done (requester) and Doer apps; `viewer` picks the wording. */
+export function LiveJobTracker({
+  status,
+  viewer = "requester",
+}: {
+  status: TaskStatus;
+  viewer?: "requester" | "doer";
+}) {
   const current = STEP_FOR_STATUS[status];
   if (current === undefined) return null; // cancelled, expired, disputed…: no tracker
 
@@ -58,7 +79,7 @@ export function LiveJobTracker({ status }: { status: TaskStatus }) {
           <span className="live-dot inline-block h-2.5 w-2.5 rounded-full bg-cobalt text-cobalt" aria-hidden="true" />
         )}
         <p className="text-lg font-bold text-neutral-900" aria-live="polite">
-          {HEADLINE[status]}
+          {(viewer === "doer" ? DOER_HEADLINE : HEADLINE)[status]}
         </p>
       </div>
 
