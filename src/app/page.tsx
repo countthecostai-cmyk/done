@@ -24,7 +24,7 @@ const TRUST = [
 ];
 
 const STEPS = [
-  ["Tell us what you need", "Pick a task and see the price before you book."],
+  ["Tell us what you need", "Pick a task and name your price."],
   ["A local Doer takes it", "Follow along live, from on the way to done."],
   ["Pay when it's done", "Rate your Doer and tip if you like."],
 ];
