@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque } from "next/font/google";
+import { Bricolage_Grotesque, Inter } from "next/font/google";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
 import { SkipLink } from "@/components/SkipLink";
@@ -8,6 +8,13 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://done.app";
 const title = "Done — Local help, on demand";
 const description =
   "Done is a local services marketplace. Book someone nearby, a Doer, for moving help, cleaning, yard work, errands, pet care and more. You only pay once the job is done.";
+
+// One text font everywhere. Bricolage is kept only for the "done." wordmark.
+const textFont = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 const brandFont = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -44,7 +51,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={brandFont.variable}>
+    <html lang="en" className={`${brandFont.variable} ${textFont.variable}`}>
       <body className="min-h-screen bg-neutral-50 text-neutral-900 antialiased">
         <SkipLink />
         <Nav />
