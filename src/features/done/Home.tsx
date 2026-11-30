@@ -1,7 +1,8 @@
 import { router, Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Text, View } from "react-native";
-import { Body, Card, H2, Row, Screen, Small } from "@/components/ui";
+import { ImageBackground, Pressable, Text, View } from "react-native";
+import { Body, Card, H2, Row, Screen, Small, tap } from "@/components/ui";
+import { CATEGORY_PHOTOS, HERO_PHOTO, unsplashUrl } from "@/lib/photos";
 import { TaskRow, type TaskListItem } from "@/components/TaskRow";
 import { useAuth } from "@/lib/auth";
 import { useRealtime } from "@/lib/realtime";
@@ -58,14 +59,61 @@ export function DoneHome() {
         <Body muted>Pick a category. A vetted Doer takes it from there.</Body>
       </View>
 
+      <ImageBackground
+        source={{ uri: unsplashUrl(HERO_PHOTO.photo, 900) }}
+        accessibilityLabel={HERO_PHOTO.alt}
+        style={{ height: 150, borderRadius: 20, overflow: "hidden", justifyContent: "flex-end" }}
+        imageStyle={{ borderRadius: 20 }}
+      >
+        <View style={{ padding: 14, backgroundColor: "rgba(14,17,22,0.55)" }}>
+          <Text style={{ color: "#fff", fontWeight: "800", fontSize: 16 }}>Local Doers, real jobs.</Text>
+          <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 12 }}>
+            Your Doer is only paid once the job is done.
+          </Text>
+        </View>
+      </ImageBackground>
+
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-        {categories.map((cat) => (
-          <Card key={cat.id} style={{ width: "47.8%", minHeight: 120 }} onPress={() => router.push(`/category/${cat.id}`)}>
-            <Text style={{ fontSize: 30 }}>{cat.icon ?? "✅"}</Text>
-            <Body style={{ fontWeight: "700" }}>{cat.name}</Body>
-            {cat.description ? <Small>{cat.description}</Small> : null}
-          </Card>
-        ))}
+        {categories.map((cat) => {
+          const photo = CATEGORY_PHOTOS[cat.slug];
+          if (!photo) {
+            return (
+              <Card key={cat.id} style={{ width: "47.8%", minHeight: 120 }} onPress={() => router.push(`/category/${cat.id}`)}>
+                <Text style={{ fontSize: 30 }}>{cat.icon ?? "✅"}</Text>
+                <Body style={{ fontWeight: "700" }}>{cat.name}</Body>
+                {cat.description ? <Small>{cat.description}</Small> : null}
+              </Card>
+            );
+          }
+          return (
+            <Pressable
+              key={cat.id}
+              accessibilityRole="button"
+              accessibilityLabel={cat.name}
+              onPress={() => {
+                tap();
+                router.push(`/category/${cat.id}`);
+              }}
+              style={({ pressed }) => ({ width: "47.8%", opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+            >
+              <ImageBackground
+                source={{ uri: unsplashUrl(photo.photo, 480) }}
+                accessibilityLabel={photo.alt}
+                style={{ height: 140, borderRadius: 16, overflow: "hidden", justifyContent: "flex-end", backgroundColor: c.surface2 }}
+                imageStyle={{ borderRadius: 16 }}
+              >
+                <View style={{ padding: 10, backgroundColor: "rgba(0,0,0,0.45)" }}>
+                  <Text style={{ color: "#fff", fontWeight: "800", fontSize: 16 }}>{cat.name}</Text>
+                  {cat.description ? (
+                    <Text numberOfLines={2} style={{ color: "rgba(255,255,255,0.85)", fontSize: 11 }}>
+                      {cat.description}
+                    </Text>
+                  ) : null}
+                </View>
+              </ImageBackground>
+            </Pressable>
+          );
+        })}
       </View>
 
       {active.length > 0 && (
