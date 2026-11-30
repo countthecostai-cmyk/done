@@ -6,6 +6,7 @@ import { retryPayment } from "@/app/tasks/actions";
 import { PromoCodeForm } from "@/components/PromoCodeForm";
 import { TaskDetailRealtime } from "@/components/Realtime";
 import { TaskMessages } from "@/components/TaskMessages";
+import { TaskOffers } from "@/components/TaskOffers";
 import { LiveJobTracker } from "@/components/LiveJobTracker";
 import { DoerCard, GuaranteeNote } from "@/components/trust/TrustBadges";
 import { getPublicDoer } from "@/lib/doer-public";
@@ -19,6 +20,7 @@ import type {
   Profile,
   Review,
   Task,
+  TaskOffer,
   TaskStatusHistoryRow,
   TaskType,
 } from "@/lib/database.types";
@@ -66,7 +68,7 @@ export default async function TaskDetailPage({
   const isRequester = task.requester_id === user.id;
   if (!isRequester) notFound(); // this app is Requester-only; nothing else to show them here
 
-  const [{ data: history }, { data: existingReview }, { data: messages }, { data: payment }] = await Promise.all([
+  const [{ data: history }, { data: existingReview }, { data: messages }, { data: payment }, { data: offerRows }] = await Promise.all([
     supabase
       .from("task_status_history")
       .select("*")
@@ -79,7 +81,11 @@ export default async function TaskDetailPage({
     task.status === "payout_pending"
       ? supabase.from("payments").select("status, failure_message").eq("task_id", id).maybeSingle()
       : Promise.resolve({ data: null }),
+    task.offer_cents !== null && task.offer_cents !== undefined
+      ? supabase.rpc("list_task_offers", { p_task_id: id })
+      : Promise.resolve({ data: [] as TaskOffer[] }),
   ]);
+  const offers = (offerRows as TaskOffer[] | null) ?? [];
 
   // A confirmed task whose payment never went through (checkout couldn't
   // start, was abandoned, or the card failed) can be paid again from here.
@@ -167,6 +173,18 @@ export default async function TaskDetailPage({
           <p className="font-medium">{task.doer?.full_name ?? "Finding a Doer…"}</p>
         </div>
       </div>
+
+      {task.offer_cents !== null && task.offer_cents !== undefined &&
+        (["matching", "expired"].includes(task.status) || offers.length > 0) && (
+        <TaskOffers
+          taskId={task.id}
+          offerCents={task.offer_cents}
+          offers={offers}
+          canNegotiate={task.status === "matching" && !task.doer_id}
+          canRaise={["matching", "expired"].includes(task.status) && !task.doer_id}
+          isPlusMember={task.is_plus}
+        />
+      )}
 
       {task.status === "matching" && !task.doer_id && task.expires_at && (
         <p className="mb-6 rounded-lg bg-neutral-50 px-4 py-3 text-sm text-neutral-700">

@@ -121,16 +121,16 @@ describe("estimatePriceCents", () => {
 
 describe("splitFee", () => {
   it("splits at the platform fee rate, flooring the fee", () => {
-    expect(PLATFORM_FEE_RATE).toBe(0.2);
+    expect(PLATFORM_FEE_RATE).toBe(0.15);
     const { platformFeeCents, doerPayoutCents } = splitFee(10000);
-    expect(platformFeeCents).toBe(2000);
-    expect(doerPayoutCents).toBe(8000);
+    expect(platformFeeCents).toBe(1500);
+    expect(doerPayoutCents).toBe(8500);
   });
 
   it("floors the fee on amounts that don't divide evenly, and the two halves always sum to the input", () => {
     const priceCents = 3333;
     const { platformFeeCents, doerPayoutCents } = splitFee(priceCents);
-    expect(platformFeeCents).toBe(Math.floor(3333 * 0.2)); // 666
+    expect(platformFeeCents).toBe(Math.floor(3333 * 0.15)); // 499
     expect(platformFeeCents + doerPayoutCents).toBe(priceCents);
   });
 

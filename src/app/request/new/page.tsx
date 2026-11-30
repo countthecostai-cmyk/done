@@ -48,7 +48,7 @@ export default async function NewRequestPage({
     <div className="mx-auto max-w-2xl px-6 py-10">
       <h1 className="mb-1 text-2xl font-semibold">Book a Doer</h1>
       <p className="mb-6 text-sm text-neutral-500">
-        Pick what you need done. You see the price before you book, and you only pay once the job is finished.
+        Pick what you need done and name your price. Doers accept or counter, you choose, and you only pay once the job is finished.
       </p>
       {categoriesWithTypes.every((c) => c.task_types.length === 0) ? (
         <p className="rounded-lg border border-neutral-200 bg-white p-4 text-sm text-neutral-500">
