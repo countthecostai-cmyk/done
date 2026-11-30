@@ -15,6 +15,7 @@ import { totalDoerPayoutCents } from "@/lib/shared/pricing";
 import type { Task, TaskType } from "@/lib/shared/database.types";
 import type { TaskStatus } from "@/lib/shared/task-state-machine";
 import { supabase } from "@/lib/supabase";
+import { RequestPhotos } from "@/components/RequestPhotos";
 
 type FullTask = Task & { task_types: TaskType | null; requester: { full_name: string | null } | null };
 
@@ -101,6 +102,7 @@ export function DoerTaskDetail({ id }: { id: string }) {
         {task.scheduled_at ? <KV k="Scheduled" v={shortDateTime(task.scheduled_at)} /> : null}
       </Card>
 
+      <RequestPhotos paths={task.request_photo_paths} />
       {task.description ? (
         <Card>
           <Body>{task.description}</Body>
