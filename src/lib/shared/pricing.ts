@@ -182,3 +182,29 @@ export function formatChargeBreakdown(
     currency
   )}`;
 }
+
+/**
+ * Starting number for the offer box, so Customers don't have to guess.
+ * Uses the typical agreed price for this task type when there's enough
+ * history (suggested_offers() in 0020), otherwise an estimate from the task
+ * type's own prices, quantity and extras. Rounded up to the next $5, never
+ * below the minimum offer or above the maximum.
+ */
+export function suggestedOfferCents(
+  taskType: (TaskTypeForPricing & { min_price_cents: number }) | null | undefined,
+  quantity: number | null,
+  addonTotalCents: number,
+  marketCents?: number | null
+): number {
+  if (!taskType) return MIN_OFFER_FLOOR_CENTS;
+  const minimum = minOfferCents(taskType);
+  let base: number;
+  if (marketCents && marketCents > 0) {
+    // Market prices are for a typical job; scale for extras only.
+    base = marketCents + addonTotalCents;
+  } else {
+    base = estimatePriceCents(taskType, quantity, addonTotalCents);
+  }
+  const rounded = Math.ceil(Math.max(base, minimum) / 500) * 500;
+  return Math.min(Math.max(rounded, minimum), MAX_OFFER_CENTS);
+}

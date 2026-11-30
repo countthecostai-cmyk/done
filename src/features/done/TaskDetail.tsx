@@ -15,6 +15,7 @@ import type { Payment, Review, Task, TaskType } from "@/lib/shared/database.type
 import { PROMO_LOCKED_STATUSES, type TaskStatus } from "@/lib/shared/task-state-machine";
 import { supabase } from "@/lib/supabase";
 import { BRAND } from "@/lib/theme";
+import { RequestPhotos } from "@/components/RequestPhotos";
 
 type FullTask = Task & { task_types: TaskType | null; doer: { full_name: string | null } | null };
 
@@ -128,6 +129,7 @@ export function DoneTaskDetail({ id }: { id: string }) {
         />
       )}
 
+      <RequestPhotos paths={task.request_photo_paths} />
       {task.description ? (
         <Card>
           <Body>{task.description}</Body>

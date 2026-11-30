@@ -168,6 +168,8 @@ export interface Task {
   updated_at: string;
   /** The customer's own offer for the task (0018). Null on legacy fixed-price tasks. */
   offer_cents: number | null;
+  /** Photos the Customer attached when posting, in the request-photos bucket (0020). */
+  request_photo_paths?: string[];
   /** The counter-offer both sides agreed on, when the price came from one (0018). */
   agreed_offer_id: string | null;
 }
