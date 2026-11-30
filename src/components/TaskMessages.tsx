@@ -70,7 +70,7 @@ export function TaskMessages({
             <div key={m.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
               <div
                 className={`max-w-[75%] rounded-lg px-3 py-2 text-sm ${
-                  isMine ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-900"
+                  isMine ? "bg-cobalt text-white" : "bg-neutral-100 text-neutral-900"
                 }`}
               >
                 <p>{m.body}</p>
@@ -94,7 +94,7 @@ export function TaskMessages({
         <button
           type="submit"
           disabled={pending}
-          className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+          className="rounded-lg bg-cobalt px-4 py-2 text-sm font-medium text-white hover:bg-cobalt-dark disabled:opacity-50"
         >
           Send
         </button>

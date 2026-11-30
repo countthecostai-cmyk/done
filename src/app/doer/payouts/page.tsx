@@ -35,14 +35,14 @@ export default async function PayoutsPage() {
               Your Stripe account exists but onboarding isn&apos;t finished yet.
             </p>
             <form action={startConnectOnboarding}>
-              <button className="w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800">
+              <button className="w-full rounded-lg bg-cobalt px-4 py-2.5 text-sm font-medium text-white hover:bg-cobalt-dark">
                 Finish onboarding
               </button>
             </form>
           </>
         ) : (
           <form action={startConnectOnboarding}>
-            <button className="w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800">
+            <button className="w-full rounded-lg bg-cobalt px-4 py-2.5 text-sm font-medium text-white hover:bg-cobalt-dark">
               Connect payouts with Stripe
             </button>
           </form>

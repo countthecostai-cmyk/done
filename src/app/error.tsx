@@ -19,7 +19,7 @@ export default function GlobalError({
       <p className="mb-6 text-sm text-neutral-500">{error.message || "Please try again."}</p>
       <button
         onClick={reset}
-        className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+        className="rounded-lg bg-cobalt px-4 py-2 text-sm font-medium text-white hover:bg-cobalt-dark"
       >
         Try again
       </button>

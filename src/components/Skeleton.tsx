@@ -9,12 +9,12 @@ function cx(...classes: Array<string | false | undefined>) {
 
 /** A single pulsing bar. */
 export function SkeletonBar({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded bg-neutral-200", className)} />;
+  return <div className={cx("skeleton-shimmer rounded", className)} />;
 }
 
 /** A pulsing circle, e.g. for an avatar or icon placeholder. */
 export function SkeletonCircle({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded-full bg-neutral-200", className)} />;
+  return <div className={cx("skeleton-shimmer rounded-full", className)} />;
 }
 
 /**

@@ -22,7 +22,7 @@ export function PlusMembershipActions({
         disabled={pending}
         className={
           cancelAtPeriodEnd
-            ? "w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+            ? "w-full rounded-lg bg-cobalt px-4 py-2.5 text-sm font-medium text-white hover:bg-cobalt-dark disabled:opacity-50"
             : "w-full rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-500 hover:bg-neutral-50 disabled:opacity-50"
         }
       >

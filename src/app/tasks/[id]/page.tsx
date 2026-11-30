@@ -6,6 +6,9 @@ import { retryPayment } from "@/app/tasks/actions";
 import { PromoCodeForm } from "@/components/PromoCodeForm";
 import { TaskDetailRealtime } from "@/components/Realtime";
 import { TaskMessages } from "@/components/TaskMessages";
+import { LiveJobTracker } from "@/components/LiveJobTracker";
+import { DoerCard, GuaranteeNote } from "@/components/trust/TrustBadges";
+import { getPublicDoer } from "@/lib/doer-public";
 import { STATUS_LABELS, PROMO_LOCKED_STATUSES, type TaskStatus } from "@/lib/task-state-machine";
 import { formatChargeBreakdown } from "@/lib/pricing";
 import { isOverdueForExpiry, timeUntilExpiry, TASK_EXPIRY_HOURS } from "@/lib/task-expiry";
@@ -83,6 +86,12 @@ export default async function TaskDetailPage({
   const paymentRow = payment as Pick<Payment, "status" | "failure_message"> | null;
   const needsPayment = task.status === "payout_pending" && paymentRow?.status !== "succeeded";
 
+  // Rating and Verified badge for this task's Doer (doer_profiles is not
+  // readable by requesters under RLS; see lib/doer-public.ts).
+  const publicDoer = task.doer_id
+    ? await getPublicDoer(task.doer_id, task.doer?.full_name ?? "Your Doer", task.doer?.avatar_url ?? null)
+    : null;
+
   let photoUrl: string | null = null;
   if (task.completion_photo_url) {
     const { data: signed } = await supabase.storage
@@ -118,10 +127,22 @@ export default async function TaskDetailPage({
           <h1 className="text-2xl font-semibold">{task.task_types?.name ?? task.title}</h1>
           <p className="text-sm text-neutral-500">{task.address}</p>
         </div>
-        <span className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white">
+        <span className="shrink-0 rounded-full bg-ink px-3 py-1 text-xs font-medium text-white">
           {STATUS_LABELS[task.status]}
         </span>
       </div>
+
+      <LiveJobTracker status={task.status} />
+
+      {publicDoer && (
+        <div className="mb-6 rounded-2xl border border-neutral-200 bg-white p-4">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-500">Your Doer</p>
+          <DoerCard doer={publicDoer} />
+          <div className="mt-3 border-t border-neutral-100 pt-3">
+            <GuaranteeNote compact />
+          </div>
+        </div>
+      )}
 
       <div className="mb-6 grid grid-cols-2 gap-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm">
         <div>
