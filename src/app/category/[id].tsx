@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Body, Card, Empty, Loading, Row, Screen, Small } from "@/components/ui";
+import { Body, Card, Empty, Row, Screen, Small } from "@/components/ui";
+import { SkeletonBlock } from "@/components/Skeleton";
 import { priceHint } from "@/lib/price-hint";
 import type { Category, TaskType } from "@/lib/shared/database.types";
 import { supabase } from "@/lib/supabase";
@@ -22,7 +23,19 @@ export default function CategoryScreen() {
     })();
   }, [id]);
 
-  if (!types) return <Loading />;
+  if (!types) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: category?.name ?? "" }} />
+        {[0, 1, 2, 3].map((i) => (
+          <Card key={i}>
+            <SkeletonBlock width="55%" height={16} />
+            <SkeletonBlock width="80%" height={12} />
+          </Card>
+        ))}
+      </Screen>
+    );
+  }
   return (
     <Screen>
       <Stack.Screen options={{ title: category?.name ?? "" }} />

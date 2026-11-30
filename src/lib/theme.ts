@@ -10,7 +10,8 @@ export const BRAND = {
   white: "#FFFFFF",
 } as const;
 
-export const ACCENT = VARIANT === "doer" ? BRAND.cobalt : BRAND.ink;
+// One accent color across both apps and both websites.
+export const ACCENT = BRAND.cobalt;
 export const DOT = VARIANT === "doer" ? BRAND.amber : BRAND.cobaltLight;
 
 export type Palette = {
@@ -37,7 +38,7 @@ const light: Palette = {
   text: "#0E1116",
   muted: "#5D6470",
   line: "#E2E5EA",
-  primary: VARIANT === "doer" ? BRAND.cobalt : BRAND.ink,
+  primary: BRAND.cobalt,
   primaryText: "#FFFFFF",
   accent: BRAND.cobalt,
   danger: "#C62828",
@@ -54,8 +55,8 @@ const dark: Palette = {
   text: "#ECEEF2",
   muted: "#9AA1AD",
   line: "#272B33",
-  primary: VARIANT === "doer" ? BRAND.cobalt : "#ECEEF2",
-  primaryText: VARIANT === "doer" ? "#FFFFFF" : "#0E1116",
+  primary: BRAND.cobalt,
+  primaryText: "#FFFFFF",
   accent: BRAND.cobaltLight,
   danger: "#FF6B6B",
   success: "#4CC38A",
