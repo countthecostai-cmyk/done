@@ -4,6 +4,7 @@ import { Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { confirmAsk, showAlert, Body, Button, Card, Empty, ErrorText, Field, H1, H2, KV, Loading, Notice, Row, Screen, Small, StatusBadge } from "@/components/ui";
+import { LiveTracker } from "@/components/LiveTracker";
 import { CompletionPhoto, Messages, Timeline } from "@/features/shared/TaskParts";
 import { callAction, callActionWithPhoto } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -85,6 +86,8 @@ export function DoerTaskDetail({ id }: { id: string }) {
         </Row>
         <Small>{task.address}</Small>
       </View>
+
+      {task.status !== "matching" && <LiveTracker status={task.status} doerView />}
 
       <Button title="Directions" kind="secondary" onPress={() => void Linking.openURL(mapsUrl(task))} />
 

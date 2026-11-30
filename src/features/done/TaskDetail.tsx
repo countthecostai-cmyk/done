@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { confirmAsk, showAlert, Body, Button, Card, Empty, ErrorText, Field, H1, H2, KV, Loading, Notice, Row, Screen, Small, StatusBadge } from "@/components/ui";
+import { LiveTracker } from "@/components/LiveTracker";
 import { CompletionPhoto, Messages, Timeline } from "@/features/shared/TaskParts";
 import { callAction } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -98,6 +99,8 @@ export function DoneTaskDetail({ id }: { id: string }) {
         </Row>
         <Small>{task.address}</Small>
       </View>
+
+      <LiveTracker status={task.status} />
 
       <Card>
         <KV k="Total" v={formatChargeBreakdown(task.price_cents, task.tip_cents, task.currency, task.discount_cents)} />
