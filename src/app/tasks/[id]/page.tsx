@@ -7,6 +7,7 @@ import { PromoCodeForm } from "@/components/PromoCodeForm";
 import { TaskDetailRealtime } from "@/components/Realtime";
 import { TaskMessages } from "@/components/TaskMessages";
 import { TaskOffers } from "@/components/TaskOffers";
+import { ClearRequestDraft } from "@/components/ClearRequestDraft";
 import { LiveJobTracker } from "@/components/LiveJobTracker";
 import { DoerCard, GuaranteeNote } from "@/components/trust/TrustBadges";
 import { getPublicDoer } from "@/lib/doer-public";
@@ -32,10 +33,10 @@ export default async function TaskDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ payment_error?: string; paid?: string; payment_open?: string }>;
+  searchParams: Promise<{ payment_error?: string; paid?: string; payment_open?: string; posted?: string }>;
 }) {
   const { id } = await params;
-  const { payment_error, paid, payment_open } = await searchParams;
+  const { payment_error, paid, payment_open, posted } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -106,9 +107,20 @@ export default async function TaskDetailPage({
     photoUrl = signed?.signedUrl ?? null;
   }
 
+  // Photos the Customer attached when posting (0020).
+  const requestPhotoPaths = task.request_photo_paths ?? [];
+  let requestPhotoUrls: string[] = [];
+  if (requestPhotoPaths.length > 0) {
+    const { data: signedList } = await supabase.storage
+      .from("request-photos")
+      .createSignedUrls(requestPhotoPaths, 3600);
+    requestPhotoUrls = (signedList ?? []).map((s) => s.signedUrl).filter((u): u is string => Boolean(u));
+  }
+
   return (
     <div className="mx-auto max-w-2xl px-6 py-10">
       <TaskDetailRealtime taskId={task.id} />
+      {posted && <ClearRequestDraft />}
 
       {paid && (
         <div className="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
@@ -213,6 +225,16 @@ export default async function TaskDetailPage({
         </div>
       )}
 
+      {requestPhotoUrls.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {requestPhotoUrls.map((src, i) => (
+            <a key={src} href={src} target="_blank" rel="noreferrer" className="block h-24 w-24 overflow-hidden rounded-lg border border-neutral-200">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt={`Your photo ${i + 1}`} className="h-full w-full object-cover" />
+            </a>
+          ))}
+        </div>
+      )}
       {task.description && (
         <p className="mb-6 rounded-lg bg-neutral-50 p-3 text-sm text-neutral-700">{task.description}</p>
       )}
