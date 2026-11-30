@@ -5,9 +5,12 @@ import { useState, useTransition } from "react";
 export function AuthForm({
   mode,
   action,
+  next,
 }: {
   mode: "sign-in" | "sign-up";
   action: (formData: FormData) => Promise<{ error?: string }>;
+  /** Same-site path to return to afterwards (checked again on the server). */
+  next?: string;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -23,6 +26,7 @@ export function AuthForm({
         });
       }}
     >
+      {next && <input type="hidden" name="next" value={next} />}
       {mode === "sign-up" && (
         <div>
           <label className="block text-sm font-medium text-neutral-700" htmlFor="full_name">

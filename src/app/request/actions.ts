@@ -17,6 +17,7 @@ const createTaskSchema = z.object({
   description: z.string().max(2000).optional(),
   selected_addon_ids: z.array(z.string().uuid()).default([]),
   offer: z.string().min(1, "Enter your offer"),
+  photo_paths: z.array(z.string()).max(5, "You can add up to 5 photos.").default([]),
 });
 
 export async function createTask(
@@ -31,6 +32,7 @@ export async function createTask(
     description: formData.get("description") || undefined,
     selected_addon_ids: formData.getAll("selected_addon_ids"),
     offer: String(formData.get("offer") ?? ""),
+    photo_paths: formData.getAll("photo_paths").map(String).filter(Boolean),
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -41,6 +43,15 @@ export async function createTask(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "You must be signed in." };
+
+  // Photos were uploaded from the device straight to the Customer's own
+  // folder. Only accept paths in that folder (the database checks too).
+  const photoPattern = new RegExp(
+    `^${user.id}/[A-Za-z0-9_-]{1,80}\\.(jpg|jpeg|png|webp|heic)$`
+  );
+  if (parsed.data.photo_paths.some((p) => !photoPattern.test(p))) {
+    return { error: "One of your photos didn't upload. Please remove it and try again." };
+  }
 
   const { data: taskType, error: taskTypeError } = await supabase
     .from("task_types")
@@ -111,6 +122,9 @@ export async function createTask(
       quantity: parsed.data.quantity ?? null,
       selected_addon_ids: selectedAddonIds,
       offer_cents: offerCents,
+      // Only sent when there are photos, so posting keeps working on a
+      // database that hasn't had 0020 applied yet.
+      ...(parsed.data.photo_paths.length > 0 ? { request_photo_paths: parsed.data.photo_paths } : {}),
       price_cents: 0,
       platform_fee_cents: 0,
       doer_payout_cents: 0,
@@ -145,5 +159,5 @@ export async function createTask(
     console.error("auto-publish to matching failed:", e);
   }
 
-  redirect(`/tasks/${task.id}`);
+  redirect(`/tasks/${task.id}?posted=1`);
 }

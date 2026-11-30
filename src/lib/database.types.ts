@@ -170,6 +170,8 @@ export interface Task {
   offer_cents: number | null;
   /** The counter-offer both sides agreed on, when the price came from one (0018). */
   agreed_offer_id: string | null;
+  /** Photos the Customer attached when posting, in the request-photos bucket (0020). */
+  request_photo_paths?: string[];
 }
 
 export type TaskOfferStatus = "pending" | "accepted" | "declined" | "countered" | "withdrawn" | "expired";
