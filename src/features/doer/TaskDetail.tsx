@@ -6,6 +6,7 @@ import { Linking, Platform, View } from "react-native";
 import { confirmAsk, showAlert, Body, Button, Card, Empty, ErrorText, Field, H1, H2, KV, Loading, Notice, Row, Screen, Small, StatusBadge } from "@/components/ui";
 import { LiveTracker } from "@/components/LiveTracker";
 import { CompletionPhoto, Messages, Timeline } from "@/features/shared/TaskParts";
+import { DoerOffers } from "@/features/shared/Offers";
 import { callAction, callActionWithPhoto } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatCents, shortDateTime } from "@/lib/format";
@@ -109,7 +110,24 @@ export function DoerTaskDetail({ id }: { id: string }) {
 
       {error && <Notice tone="error">{error}</Notice>}
 
-      {canClaim && <Button title="Accept this job" onPress={() => act("accept-task")} loading={busy === "accept-task"} />}
+      {canClaim && task.offer_cents != null && userId && (
+        <DoerOffers
+          taskId={task.id}
+          userId={userId}
+          offerCents={task.offer_cents}
+          canNegotiate
+          requesterName={requesterFirst}
+          onChange={() => void load()}
+        />
+      )}
+
+      {canClaim && (
+        <Button
+          title={task.offer_cents != null ? `Accept at ${formatCents(task.offer_cents, task.currency)}` : "Accept this job"}
+          onPress={() => act("accept-task")}
+          loading={busy === "accept-task"}
+        />
+      )}
 
       {isMine && task.status === "accepted" && (
         <>
