@@ -150,14 +150,44 @@ export interface Task {
   tip_cents: number;
   promo_code: string | null;
   discount_cents: number;
+  /** Customer service fee on top of price_cents (0016). 0 for Done Plus. Server-set only. */
+  service_fee_cents: number;
+  /** Requester was a Done Plus member when priced (priority matching, credit back). */
+  is_plus: boolean;
+  /** Done Plus credit applied to this task's charge at checkout. */
+  credit_applied_cents: number;
   currency: string;
   requires_photo_proof: boolean;
   completion_photo_url: string | null;
   completion_note: string | null;
   scheduled_at: string | null;
   cancellation_reason: string | null;
+  /** When an unclaimed task in matching auto-expires (0015). Server-set only. */
+  expires_at: string | null;
   created_at: string;
   updated_at: string;
+  /** The customer's own offer for the task (0018). Null on legacy fixed-price tasks. */
+  offer_cents: number | null;
+  /** The counter-offer both sides agreed on, when the price came from one (0018). */
+  agreed_offer_id: string | null;
+}
+
+export type TaskOfferStatus = "pending" | "accepted" | "declined" | "countered" | "withdrawn" | "expired";
+
+/** One offer in a task's negotiation (0018). Read via the list_task_offers RPC. */
+export interface TaskOffer {
+  id: string;
+  task_id: string;
+  doer_id: string;
+  doer_name: string | null;
+  doer_rating_avg: number | null;
+  doer_rating_count: number | null;
+  from_role: "doer" | "customer";
+  amount_cents: number;
+  message: string | null;
+  status: TaskOfferStatus;
+  created_at: string;
+  responded_at: string | null;
 }
 
 export interface TaskStatusHistoryRow {
@@ -283,6 +313,28 @@ export interface DoerStripeAccount {
   updated_at: string;
 }
 
+export interface PlusMembership {
+  user_id: string;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  status: string;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlusCreditLedgerRow {
+  id: string;
+  user_id: string;
+  task_id: string | null;
+  kind: "earned" | "redeemed" | "adjustment";
+  amount_cents: number;
+  note: string | null;
+  created_at: string;
+}
+
 // Minimal Database shape so @supabase/ssr's generics are satisfied.
 // Table-level typing is done ad hoc at call sites via the interfaces above.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Database = any;
