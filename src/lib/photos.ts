@@ -11,16 +11,16 @@ export const CATEGORY_PHOTOS: Record<string, { photo: string; alt: string }> = {
     alt: "A person carrying an armful of groceries from the back of an SUV",
   },
   labor: {
-    photo: "photo-1694715669993-ea0022b470f7",
-    alt: "A mover wheeling a stack of boxes on a hand truck",
+    photo: "photo-1758523671071-4e3c43d055e6",
+    alt: "Two people carrying a large moving box and a plant into a bright home",
   },
   "personal-tasks": {
-    photo: "photo-1646980241033-cd7abda2ee88",
-    alt: "A cleaner carrying a caddy and broom up the stairs of a home",
+    photo: "photo-1758523670739-0d26a3ee976d",
+    alt: "A woman vacuuming a bright, modern living room",
   },
 };
 
 export const HERO_PHOTO = {
-  photo: "photo-1779636489740-6077a4198be6",
-  alt: "Two workers mowing and trimming the lawn in front of a brick house",
+  photo: "photo-1686178827149-6d55c72d81df",
+  alt: "A cleaner in gloves vacuuming a gray ottoman in a bright living room",
 };
