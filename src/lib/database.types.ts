@@ -44,8 +44,11 @@ export interface DoerProfile {
   identity_verified: boolean;
   background_check_status: BackgroundCheckStatus;
   is_available: boolean;
+  /** From reviews on jobs paid through Done only (0017). */
   rating_avg: number | null;
   rating_count: number;
+  /** Jobs paid through Done (0017). Drives tier badges and priority access. System-set only. */
+  paid_jobs_count: number;
   bio: string | null;
   applied_at: string;
   approved_at: string | null;
@@ -156,6 +159,12 @@ export interface Task {
   is_plus: boolean;
   /** Done Plus credit applied to this task's charge at checkout. */
   credit_applied_cents: number;
+  /** Customer had already paid this Doer through Done, so the repeat service fee applies (0017). Server-set only. */
+  is_repeat_pair: boolean;
+  /** Rebook: past Doer this task is offered to first (0017). Set on insert only. */
+  preferred_doer_id: string | null;
+  /** Rebook: end of the exclusive offer window (0017). Server-set only. */
+  preferred_until: string | null;
   currency: string;
   requires_photo_proof: boolean;
   completion_photo_url: string | null;
@@ -277,6 +286,8 @@ export interface Message {
   sender_id: string;
   recipient_id: string;
   body: string;
+  /** A phone number, email or payment handle was hidden on send (0017). */
+  contact_masked: boolean;
   read_at: string | null;
   created_at: string;
 }

@@ -88,8 +88,23 @@ export const PLUS_PRICE_CENTS = 999;
 /** Mirrors plus_credit_rate() in 0016. */
 export const PLUS_CREDIT_RATE = 0.05;
 
-export function estimateServiceFeeCents(priceCents: number, isPlusMember: boolean): number {
+/**
+ * Repeat customer-Doer pairs (the customer has already paid this Doer
+ * through Done) pay a lower service fee. Mirrors repeat_service_fee_rate()
+ * and repeat_service_fee_min_cents() in 0017_keep_jobs_on_done.sql.
+ */
+export const REPEAT_SERVICE_FEE_RATE = 0.04;
+export const REPEAT_SERVICE_FEE_MIN_CENTS = 100;
+
+export function estimateServiceFeeCents(
+  priceCents: number,
+  isPlusMember: boolean,
+  isRepeatPair = false
+): number {
   if (isPlusMember || priceCents <= 0) return 0;
+  if (isRepeatPair) {
+    return Math.max(Math.round(priceCents * REPEAT_SERVICE_FEE_RATE), REPEAT_SERVICE_FEE_MIN_CENTS);
+  }
   return Math.max(Math.round(priceCents * SERVICE_FEE_RATE), SERVICE_FEE_MIN_CENTS);
 }
 
