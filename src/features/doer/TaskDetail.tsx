@@ -3,11 +3,12 @@ import { Image } from "expo-image";
 import { Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Platform, View } from "react-native";
-import { confirmAsk, showAlert, Body, Button, Card, Empty, ErrorText, Field, H1, H2, KV, Loading, Notice, Row, Screen, Small, StatusBadge } from "@/components/ui";
+import { confirmAsk, showAlert, Body, Button, Card, Checkbox, Empty, ErrorText, Field, H1, H2, KV, Loading, Notice, Row, Screen, Small, StatusBadge } from "@/components/ui";
 import { CompletionPhoto, Messages, Timeline } from "@/features/shared/TaskParts";
 import { callAction, callActionWithPhoto } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatCents, shortDateTime } from "@/lib/format";
+import { PROHIBITED_SUMMARY } from "@/lib/legal";
 import { useRealtime } from "@/lib/realtime";
 import { totalDoerPayoutCents } from "@/lib/shared/pricing";
 import type { Task, TaskType } from "@/lib/shared/database.types";
@@ -45,10 +46,13 @@ export function DoerTaskDetail({ id }: { id: string }) {
   }, [load]);
   useRealtime(`dtask-${id}`, [{ table: "tasks", filter: `id=eq.${id}` }], load);
 
+  const [scopeAck, setScopeAck] = useState(false);
+
   async function act(action: string) {
+    if (action === "accept-task" && !scopeAck) return setError("Tick the box to confirm you'll do only this task.");
     setBusy(action);
     setError(null);
-    const r = await callAction(action, { taskId: id });
+    const r = await callAction(action, action === "accept-task" ? { taskId: id, fields: { scope_ack: "on" } } : { taskId: id });
     setBusy(null);
     if (r.error) setError(r.error);
     else if (action === "accept-task") showAlert("Job accepted", "It's yours. Tap On my way when you head out.");
@@ -106,7 +110,17 @@ export function DoerTaskDetail({ id }: { id: string }) {
 
       {error && <Notice tone="error">{error}</Notice>}
 
-      {canClaim && <Button title="Accept this job" onPress={() => act("accept-task")} loading={busy === "accept-task"} />}
+      {canClaim && (
+        <Card>
+          <Checkbox checked={scopeAck} onChange={setScopeAck}>
+            I&apos;ll do only the task described above, as an independent contractor. Anything extra has to be agreed in the app
+            first, and I won&apos;t do anything on Done&apos;s prohibited list. If the task itself is prohibited, I&apos;ll report it
+            instead of accepting it.
+          </Checkbox>
+          <Small>{PROHIBITED_SUMMARY}</Small>
+          <Button title="Accept this job" onPress={() => act("accept-task")} loading={busy === "accept-task"} />
+        </Card>
+      )}
 
       {isMine && task.status === "accepted" && (
         <>

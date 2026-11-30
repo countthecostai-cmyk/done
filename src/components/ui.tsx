@@ -268,3 +268,38 @@ export function showAlert(title: string, message?: string) {
   }
   Alert.alert(title, message);
 }
+
+/** A tick box with its own text (used for "I agree" confirmations). */
+export function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  const c = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      onPress={() => {
+        tap();
+        onChange(!checked);
+      }}
+      style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 4 }}
+    >
+      <View
+        style={{
+          width: 22,
+          height: 22,
+          marginTop: 1,
+          borderRadius: 6,
+          borderWidth: 2,
+          borderColor: checked ? c.primary : c.muted,
+          backgroundColor: checked ? c.primary : "transparent",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        {checked ? <Text style={{ color: c.primaryText, fontSize: 14, fontWeight: "800", lineHeight: 16 }}>✓</Text> : null}
+      </View>
+      <View style={{ flex: 1 }}>
+        {typeof children === "string" ? <Text style={{ color: c.text, fontSize: 14, lineHeight: 20 }}>{children}</Text> : children}
+      </View>
+    </Pressable>
+  );
+}

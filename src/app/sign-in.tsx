@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Mark } from "@/components/Mark";
-import { Body, Button, ErrorText, Field, Notice } from "@/components/ui";
+import { Body, Button, Checkbox, ErrorText, Field, Notice } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { APP_NAME, IS_DOER, TAGLINE, VARIANT } from "@/lib/env";
+import { DOER_AGREEMENT_URL, TERMS_URL } from "@/lib/legal";
 import { BRAND, usePalette } from "@/lib/theme";
 
 export default function SignIn() {
@@ -15,6 +16,7 @@ export default function SignIn() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -24,6 +26,8 @@ export default function SignIn() {
     setInfo(null);
     if (!email.includes("@")) return setError("Enter your email.");
     if (!password) return setError("Enter your password.");
+    if (mode === "up" && !agree)
+      return setError(IS_DOER ? "Tick the box to agree to the Terms and the Doer Agreement." : "Tick the box to agree to the Terms of Service.");
     setBusy(true);
     if (mode === "in") {
       const err = await signIn(email, password);
@@ -105,6 +109,25 @@ export default function SignIn() {
             onSubmitEditing={submit}
             returnKeyType="go"
           />
+          {mode === "up" && (
+            <Checkbox checked={agree} onChange={setAgree}>
+              <Text style={{ color: c.text, fontSize: 14, lineHeight: 20 }}>
+                I agree to Done&apos;s{" "}
+                <Text style={{ color: c.accent, fontWeight: "600" }} onPress={() => void Linking.openURL(TERMS_URL)} accessibilityRole="link">
+                  Terms of Service
+                </Text>
+                {IS_DOER ? (
+                  <>
+                    {" "}and the{" "}
+                    <Text style={{ color: c.accent, fontWeight: "600" }} onPress={() => void Linking.openURL(DOER_AGREEMENT_URL)} accessibilityRole="link">
+                      Doer Independent Contractor Agreement
+                    </Text>
+                  </>
+                ) : null}
+                , including that Done only covers the task agreed in the app.
+              </Text>
+            </Checkbox>
+          )}
           <ErrorText>{error}</ErrorText>
           <Button title={mode === "in" ? "Sign in" : "Create account"} onPress={submit} loading={busy} />
           {mode === "in" && <Button title="Forgot password?" kind="ghost" onPress={forgot} />}

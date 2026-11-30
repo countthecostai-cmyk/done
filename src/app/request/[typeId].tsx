@@ -1,9 +1,10 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Switch, View } from "react-native";
-import { Body, Button, Card, Divider, ErrorText, Field, H2, KV, Loading, Row, Screen, Small } from "@/components/ui";
+import { Body, Button, Card, Checkbox, Divider, ErrorText, Field, H2, KV, Loading, Row, Screen, Small } from "@/components/ui";
 import { callAction } from "@/lib/api";
 import { formatCents } from "@/lib/format";
+import { PROHIBITED_SUMMARY } from "@/lib/legal";
 import { estimatePriceCents } from "@/lib/shared/pricing";
 import type { TaskType, TaskTypeAddon } from "@/lib/shared/database.types";
 import { supabase } from "@/lib/supabase";
@@ -17,6 +18,7 @@ export default function RequestScreen() {
   const [zip, setZip] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [description, setDescription] = useState("");
+  const [scopeAck, setScopeAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +44,7 @@ export default function RequestScreen() {
     if (address.trim().length < 3) return setError("Enter the address where the task happens.");
     if (!/^\d{5}$/.test(zip.trim())) return setError("Enter a 5-digit ZIP code.");
     if (usesQuantity && !(Number(quantity) > 0)) return setError(`Enter how many ${type?.unit_label ?? "units"}.`);
+    if (!scopeAck) return setError("Tick the box to confirm this is exactly what you need done.");
     setBusy(true);
     const res = await callAction<{ taskId: string }>("create-task", {
       fields: {
@@ -51,6 +54,7 @@ export default function RequestScreen() {
         quantity: usesQuantity ? quantity : undefined,
         description: description.trim() || undefined,
         selected_addon_ids: picked,
+        scope_ack: "on",
       },
     });
     setBusy(false);
@@ -77,12 +81,12 @@ export default function RequestScreen() {
         />
       )}
       <Field
-        label="Details for your Doer (optional)"
+        label="What exactly should the Doer do? (optional)"
         value={description}
         onChangeText={setDescription}
         multiline
         maxLength={2000}
-        placeholder="Gate code, what to bring, anything they should know"
+        placeholder="Exactly what you need done, plus gate code or what to bring. The Doer only does what's written here."
       />
 
       {addons.length > 0 && (
@@ -111,6 +115,14 @@ export default function RequestScreen() {
         <Small>
           You only pay after the work is done and you confirm it. The final price is set when you post.
         </Small>
+      </Card>
+
+      <Card>
+        <Checkbox checked={scopeAck} onChange={setScopeAck}>
+          This task is exactly what I need done, and it isn&apos;t on Done&apos;s prohibited list. I understand only this task is
+          covered, and any change must be agreed in the app.
+        </Checkbox>
+        <Small>{PROHIBITED_SUMMARY}</Small>
       </Card>
 
       <ErrorText>{error}</ErrorText>
