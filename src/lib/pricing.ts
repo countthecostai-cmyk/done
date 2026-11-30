@@ -1,5 +1,6 @@
 /**
- * Display-only pricing preview. The AUTHORITATIVE calculation lives in the
+ * Display-only pricing preview for old fixed-price tasks (new tasks are
+ * priced by the Customer's offer, 0018). The AUTHORITATIVE calculation lives in the
  * database (compute_task_pricing + the tasks_recompute_pricing trigger in
  * supabase/migrations/0002_functions_rls.sql), which recomputes price_cents
  * on every insert/update from task_type + quantity + addons — a client
@@ -47,13 +48,38 @@ export function estimatePriceCents(
   return Math.max(price, taskType.min_price_cents);
 }
 
-export const PLATFORM_FEE_RATE = 0.2;
+/** Done's cut of the task price, taken from the Doer's side. Mirrors platform_fee_rate() in 0018_task_offers.sql. */
+export const PLATFORM_FEE_RATE = 0.15;
+
+/**
+ * Customer offers (0018): the Customer names their price, at least the task
+ * type's minimum (task_types.min_price_cents, never below
+ * MIN_OFFER_FLOOR_CENTS). Doers can counter. Mirrors min_offer_floor_cents(),
+ * max_offer_cents() and max_counter_rounds() in 0018 for display only; the
+ * database enforces them.
+ */
+export const MIN_OFFER_FLOOR_CENTS = 1000;
+export const MAX_OFFER_CENTS = 1_000_000;
+export const MAX_COUNTER_ROUNDS = 3;
+
+export function minOfferCents(taskType: { min_price_cents: number } | null | undefined): number {
+  return Math.max(taskType?.min_price_cents ?? 0, MIN_OFFER_FLOOR_CENTS);
+}
+
+/** Parse a dollar amount typed by a person ("45", "$45.50", "1,200") into cents. NaN if invalid. */
+export function dollarsToCents(input: string | number | null | undefined): number {
+  if (input === null || input === undefined) return NaN;
+  const cleaned = String(input).replace(/[$,\s]/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return NaN;
+  return Math.round(parseFloat(cleaned) * 100);
+}
 
 export function splitFee(priceCents: number): {
   platformFeeCents: number;
   doerPayoutCents: number;
 } {
-  const platformFeeCents = Math.floor(priceCents * PLATFORM_FEE_RATE);
+  // Integer math so the display matches the database exactly (no float drift).
+  const platformFeeCents = Math.floor((priceCents * Math.round(PLATFORM_FEE_RATE * 100)) / 100);
   return { platformFeeCents, doerPayoutCents: priceCents - platformFeeCents };
 }
 

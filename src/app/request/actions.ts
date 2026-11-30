@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { transitionTask } from "@/lib/task-transitions";
 import { isZipInServiceArea } from "@/lib/service-area";
+import { dollarsToCents, formatCents, MAX_OFFER_CENTS, minOfferCents } from "@/lib/pricing";
 import type { ServiceArea } from "@/lib/database.types";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -15,6 +16,7 @@ const createTaskSchema = z.object({
   quantity: z.coerce.number().positive().optional(),
   description: z.string().max(2000).optional(),
   selected_addon_ids: z.array(z.string().uuid()).default([]),
+  offer: z.string().min(1, "Enter your offer"),
 });
 
 export async function createTask(
@@ -28,6 +30,7 @@ export async function createTask(
     quantity: formData.get("quantity") || undefined,
     description: formData.get("description") || undefined,
     selected_addon_ids: formData.getAll("selected_addon_ids"),
+    offer: String(formData.get("offer") ?? ""),
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -41,11 +44,26 @@ export async function createTask(
 
   const { data: taskType, error: taskTypeError } = await supabase
     .from("task_types")
-    .select("id, name, active")
+    .select("id, name, active, min_price_cents")
     .eq("id", parsed.data.task_type_id)
     .maybeSingle();
   if (taskTypeError || !taskType || !taskType.active) {
     return { error: "That task type is not available." };
+  }
+
+  // The customer names their own price. It must be at least this task
+  // type's minimum (the database enforces the same rule; this is the
+  // friendly message).
+  const offerCents = dollarsToCents(parsed.data.offer);
+  if (!Number.isFinite(offerCents)) {
+    return { error: "Enter your offer in dollars, like 45 or 45.50." };
+  }
+  const minimum = minOfferCents(taskType);
+  if (offerCents < minimum) {
+    return { error: `Your offer must be at least ${formatCents(minimum)}.` };
+  }
+  if (offerCents > MAX_OFFER_CENTS) {
+    return { error: `Offers can be at most ${formatCents(MAX_OFFER_CENTS)}.` };
   }
 
   // Service-area gate: zero active rows means the platform hasn't
@@ -79,8 +97,8 @@ export async function createTask(
   }
 
   // price_cents / platform_fee_cents / doer_payout_cents are placeholders —
-  // the tasks_recompute_pricing trigger overwrites them authoritatively on
-  // insert from task_type + quantity + addons. Never trust these values.
+  // the tasks_price_from_offer trigger (0018) sets them from offer_cents on
+  // insert. Never trust these values.
   const { data: task, error: insertError } = await supabase
     .from("tasks")
     .insert({
@@ -92,6 +110,7 @@ export async function createTask(
       zip_code: parsed.data.zip_code,
       quantity: parsed.data.quantity ?? null,
       selected_addon_ids: selectedAddonIds,
+      offer_cents: offerCents,
       price_cents: 0,
       platform_fee_cents: 0,
       doer_payout_cents: 0,
