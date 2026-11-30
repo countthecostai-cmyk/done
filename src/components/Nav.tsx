@@ -59,7 +59,7 @@ export async function Nav() {
                 href="/request/new"
                 className="rounded-xl bg-cobalt px-4 py-2 font-semibold text-white transition-colors hover:bg-cobalt-dark"
               >
-                Book a Doer
+                Get it done
               </Link>
               <details className="group relative">
                 <summary

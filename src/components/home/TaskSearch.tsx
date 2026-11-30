@@ -51,7 +51,7 @@ export function TaskSearch() {
           disabled={pending}
           className="shrink-0 rounded-xl bg-cobalt px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-cobalt-dark disabled:opacity-60"
         >
-          {pending ? "Opening…" : "Find a Doer"}
+          {pending ? "Opening…" : "Get it done"}
         </button>
       </form>
       <ul className="mt-4 flex flex-wrap gap-2" aria-label="Popular tasks">

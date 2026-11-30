@@ -21,9 +21,10 @@ export function unsplashUrl(photo: string, width = 800) {
   return `https://images.unsplash.com/${photo}?auto=format&fit=crop&w=${width}&q=70`;
 }
 
+// One consistent set: bright, natural light, people at work in real homes.
 export const HERO_PHOTO = {
-  photo: "photo-1779636489740-6077a4198be6",
-  alt: "Two workers mowing and trimming the lawn in front of a brick house",
+  photo: "photo-1686178827149-6d55c72d81df",
+  alt: "A cleaner in gloves vacuuming a gray ottoman in a bright living room",
 };
 
 export const SHOWCASE_TILES: ShowcaseTile[] = [
@@ -32,24 +33,24 @@ export const SHOWCASE_TILES: ShowcaseTile[] = [
     blurb: "Loading, unloading, heavy lifting",
     taskTypeSlug: "moving-help",
     keywords: ["move","moving","movers","boxes","truck","lift","heavy","haul","load","unload"],
-    photo: "photo-1694715669993-ea0022b470f7",
-    alt: "A mover wheeling a stack of boxes on a hand truck",
+    photo: "photo-1758523671071-4e3c43d055e6",
+    alt: "Two people carrying a large moving box and a plant into a bright home",
   },
   {
     label: "Cleaning",
     blurb: "Deep cleans, move-outs",
     taskTypeSlug: "deep-cleaning",
     keywords: ["clean","cleaning","cleaner","maid","house clean","deep clean","move out","tidy","scrub"],
-    photo: "photo-1646980241033-cd7abda2ee88",
-    alt: "A cleaner carrying a caddy and broom up the stairs of a home",
+    photo: "photo-1758523670739-0d26a3ee976d",
+    alt: "A woman vacuuming a bright, modern living room",
   },
   {
     label: "Yard work",
     blurb: "Mowing, trimming, cleanup",
     taskTypeSlug: "yard-work",
     keywords: ["yard","lawn","mow","mowing","grass","weed","leaves","garden","trim","hedge"],
-    photo: "photo-1779636489740-6077a4198be6",
-    alt: "Two workers mowing and trimming a front lawn",
+    photo: "photo-1689728318937-17d24bc0a65c",
+    alt: "A man edging a green lawn with a string trimmer",
   },
   {
     label: "Handyman",

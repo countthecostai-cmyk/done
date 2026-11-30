@@ -7,19 +7,19 @@ export const revalidate = 60; // the available-Doers count refreshes every minut
 
 const TRUST = [
   {
+    title: "Done Guarantee",
+    body: "Your Doer is only paid once the job is done.",
+    icon: "M10 1.5l7 2.6v5.1c0 4.3-2.9 7.9-7 9.3-4.1-1.4-7-5-7-9.3V4.1zm-1 11.2l5-5-1.1-1.1L9 10.5 7.1 8.6 6 9.7z",
+  },
+  {
     title: "Verified Doers",
     body: "Look for the badge: ID checked and background check clear.",
     icon: "M10 1l2.2 1.6 2.7-.2.9 2.6 2.3 1.4-.8 2.6.8 2.6-2.3 1.4-.9 2.6-2.7-.2L10 19l-2.2-1.6-2.7.2-.9-2.6-2.3-1.4.8-2.6-.8-2.6 2.3-1.4.9-2.6 2.7.2z",
   },
   {
-    title: "Real ratings",
-    body: "Only people who booked and finished a job can rate.",
-    icon: "M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z",
-  },
-  {
-    title: "Pay when it's done",
-    body: "You see the price first. Your Doer is paid once the job is done.",
-    icon: "M10 1.5l7 2.6v5.1c0 4.3-2.9 7.9-7 9.3-4.1-1.4-7-5-7-9.3V4.1z",
+    title: "Secure payment",
+    body: "Cards are handled by Stripe, so we never see your card number.",
+    icon: "M5 8V6a5 5 0 0110 0v2h1.5v10h-13V8zm1.5 0h7V6a3.5 3.5 0 00-7 0z",
   },
 ];
 
@@ -36,13 +36,13 @@ export default async function Home() {
   return (
     <div>
       {/* Hero: one job — tell us what you need done. */}
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-16 pt-12 md:grid-cols-[1.1fr_1fr] md:pt-20">
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-12 md:grid-cols-[1.1fr_1fr] md:pt-24">
         <div>
-          <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight text-ink md:text-5xl">
+          <h1 className="text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.03em] text-ink md:text-6xl">
             Need something done?
           </h1>
-          <p className="mt-4 max-w-md text-base text-neutral-600">
-            Book a trusted local Doer for moving, cleaning, yard work, errands and more.
+          <p className="mt-5 max-w-md text-lg leading-relaxed text-neutral-600">
+            Trusted local help for moving, cleaning, yard work, errands and more.
           </p>
           <div className="mt-8 max-w-xl">
             <TaskSearch />
@@ -58,14 +58,14 @@ export default async function Home() {
         <img
           src={unsplashUrl(HERO_PHOTO.photo, 1200)}
           alt={HERO_PHOTO.alt}
-          className="hidden aspect-[4/3] w-full rounded-2xl object-cover md:block"
+          className="hidden aspect-square w-full rounded-3xl object-cover md:block"
           fetchPriority="high"
         />
       </section>
 
       {/* Trust */}
-      <section className="border-y border-neutral-200 bg-white">
-        <ul className="mx-auto grid max-w-6xl gap-8 px-6 py-10 md:grid-cols-3">
+      <section className="mx-auto max-w-6xl px-6">
+        <ul className="grid gap-8 rounded-3xl bg-neutral-50 px-8 py-10 md:grid-cols-3">
           {TRUST.map((item) => (
             <li key={item.title} className="flex gap-3">
               <svg viewBox="0 0 20 20" className="mt-0.5 h-5 w-5 shrink-0 text-cobalt" aria-hidden="true">
@@ -81,8 +81,8 @@ export default async function Home() {
       </section>
 
       {/* Popular tasks */}
-      <section className="mx-auto max-w-6xl px-6 py-16" aria-labelledby="popular-heading">
-        <h2 id="popular-heading" className="text-2xl font-semibold tracking-tight text-ink">
+      <section className="mx-auto max-w-6xl px-6 pt-20" aria-labelledby="popular-heading">
+        <h2 id="popular-heading" className="text-3xl font-semibold tracking-tight text-ink">
           Popular tasks
         </h2>
         <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3">
@@ -110,16 +110,18 @@ export default async function Home() {
       </section>
 
       {/* How it works */}
-      <section className="border-t border-neutral-200 bg-white" aria-labelledby="how-heading">
-        <div className="mx-auto max-w-6xl px-6 py-16">
-          <h2 id="how-heading" className="text-2xl font-semibold tracking-tight text-ink">
+      <section aria-labelledby="how-heading">
+        <div className="mx-auto max-w-6xl px-6 pt-20">
+          <h2 id="how-heading" className="scroll-mt-24 text-3xl font-semibold tracking-tight text-ink">
             How it works
           </h2>
           <ol className="mt-6 grid gap-8 md:grid-cols-3">
             {STEPS.map(([title, body], i) => (
               <li key={title}>
-                <p className="text-sm font-semibold text-cobalt">Step {i + 1}</p>
-                <p className="mt-1 text-base font-semibold text-ink">{title}</p>
+                <p className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-sm font-semibold text-white">
+                  {i + 1}
+                </p>
+                <p className="mt-4 text-base font-semibold text-ink">{title}</p>
                 <p className="mt-1 text-sm text-neutral-600">{body}</p>
               </li>
             ))}
@@ -128,16 +130,19 @@ export default async function Home() {
       </section>
 
       {/* Doer line */}
-      <section className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-3 px-6 py-12 sm:flex-row sm:items-center">
-        <p className="text-base text-neutral-600">
-          <span className="font-semibold text-ink">Want to earn on your schedule?</span> Pick up local jobs as a Doer.
-        </p>
+      <section className="mx-auto mt-20 max-w-6xl px-6">
+        <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-ink px-8 py-10 text-white sm:flex-row sm:items-center">
+        <div>
+          <p className="text-2xl font-semibold tracking-tight">Earn on your schedule.</p>
+          <p className="mt-1 text-base text-white/70">Pick up local jobs as a Doer and get paid when they&apos;re done.</p>
+        </div>
         <a
           href={doerAppUrl}
-          className="rounded-xl border border-neutral-300 bg-white px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:border-neutral-400"
+          className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-ink transition-colors hover:bg-neutral-100"
         >
           Become a Doer
         </a>
+        </div>
       </section>
     </div>
   );
