@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { subscribeToRequesterTasks, subscribeToTask } from "@/lib/realtime";
+import { subscribeToRequesterTasks, subscribeToTask, subscribeToTaskOffers } from "@/lib/realtime";
 
 /**
  * Renders nothing — just keeps the current Server Component page fresh by
@@ -47,7 +47,12 @@ export function TaskDetailRealtime({ taskId }: { taskId: string }) {
   return useRefreshOn(
     (onChange) => {
       const supabase = createClient();
-      return subscribeToTask(supabase, taskId, onChange);
+      const offTask = subscribeToTask(supabase, taskId, onChange);
+      const offOffers = subscribeToTaskOffers(supabase, taskId, onChange);
+      return () => {
+        offTask();
+        offOffers();
+      };
     },
     [taskId]
   );

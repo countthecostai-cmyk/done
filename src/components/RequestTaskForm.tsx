@@ -2,20 +2,34 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { createTask } from "@/app/request/actions";
-import { estimatePriceCents, formatCents } from "@/lib/pricing";
+import {
+  dollarsToCents,
+  estimateServiceFeeCents,
+  formatCents,
+  MAX_OFFER_CENTS,
+  minOfferCents,
+} from "@/lib/pricing";
 import type { Category, TaskType, TaskTypeAddon } from "@/lib/database.types";
 
 type TaskTypeWithAddons = TaskType & { task_type_addons: TaskTypeAddon[] };
 
 export function RequestTaskForm({
   categories,
+  isPlusMember = false,
+  initialTaskTypeSlug,
 }: {
   categories: (Category & { task_types: TaskTypeWithAddons[] })[];
+  isPlusMember?: boolean;
+  /** Preselect this task type (from a home-page tile). Unknown slugs fall back to the first type. */
+  initialTaskTypeSlug?: string;
 }) {
   const allTypes = useMemo(() => categories.flatMap((c) => c.task_types), [categories]);
-  const [taskTypeId, setTaskTypeId] = useState(allTypes[0]?.id ?? "");
+  const [taskTypeId, setTaskTypeId] = useState(
+    allTypes.find((t) => t.slug === initialTaskTypeSlug)?.id ?? allTypes[0]?.id ?? ""
+  );
   const [quantity, setQuantity] = useState(1);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
+  const [offer, setOffer] = useState("");
   const [state, formAction, pending] = useActionState(createTask, undefined);
 
   const selectedType = allTypes.find((t) => t.id === taskTypeId);
@@ -28,17 +42,13 @@ export function RequestTaskForm({
     setSelectedAddonIds([]);
   }
 
-  const addonTotalCents = useMemo(
-    () =>
-      (selectedType?.task_type_addons ?? [])
-        .filter((a) => selectedAddonIds.includes(a.id))
-        .reduce((sum, a) => sum + a.price_cents, 0),
-    [selectedType, selectedAddonIds]
-  );
-
-  const estimate = selectedType
-    ? estimatePriceCents(selectedType, quantity, addonTotalCents)
-    : 0;
+  // No set price: the customer names their own offer, at or above the task
+  // type's minimum. Doers accept it or counter.
+  const minimum = minOfferCents(selectedType);
+  const offerCents = dollarsToCents(offer);
+  const offerValid =
+    Number.isFinite(offerCents) && offerCents >= minimum && offerCents <= MAX_OFFER_CENTS;
+  const serviceFee = offerValid ? estimateServiceFeeCents(offerCents, isPlusMember) : 0;
   const needsQuantity =
     selectedType?.pricing_model === "hourly" ||
     selectedType?.pricing_model === "quantity" ||
@@ -67,8 +77,8 @@ export function RequestTaskForm({
                       key={type.id}
                       className={`flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2 text-sm ${
                         taskTypeId === type.id
-                          ? "border-neutral-900 bg-neutral-50"
-                          : "border-neutral-200"
+                          ? "border-cobalt bg-cobalt-50 ring-1 ring-cobalt"
+                          : "border-neutral-200 hover:border-neutral-300"
                       }`}
                     >
                       <span>
@@ -114,7 +124,7 @@ export function RequestTaskForm({
 
       {selectedType && selectedType.task_type_addons.length > 0 && (
         <div>
-          <label className="block text-sm font-medium text-neutral-700">Add-ons (optional)</label>
+          <label className="block text-sm font-medium text-neutral-700">Extras you need (optional)</label>
           <div className="mt-2 grid gap-2">
             {selectedType.task_type_addons.map((addon) => (
               <label
@@ -130,7 +140,6 @@ export function RequestTaskForm({
                   />
                   {addon.name}
                 </span>
-                <span className="text-neutral-500">+{formatCents(addon.price_cents)}</span>
               </label>
             ))}
           </div>
@@ -186,19 +195,70 @@ export function RequestTaskForm({
         />
       </div>
 
-      <div className="flex items-center justify-between rounded-lg bg-neutral-50 px-4 py-3">
-        <span className="text-sm text-neutral-600">Estimated price</span>
-        <span className="text-lg font-semibold">{formatCents(estimate)}</span>
+      <div>
+        <label className="block text-sm font-medium text-neutral-700" htmlFor="offer">
+          Your offer
+        </label>
+        <div className="mt-1 flex items-center gap-2">
+          <span className="text-lg text-neutral-500">$</span>
+          <input
+            id="offer"
+            name="offer"
+            type="text"
+            inputMode="decimal"
+            required
+            value={offer}
+            onChange={(e) => setOffer(e.target.value)}
+            placeholder={(minimum / 100).toFixed(0)}
+            aria-describedby="offer-help"
+            className="w-36 rounded-lg border border-neutral-300 px-3 py-2 text-lg font-semibold"
+          />
+        </div>
+        <p id="offer-help" className="mt-1 text-xs text-neutral-500">
+          Name your price. Minimum {formatCents(minimum)} for {selectedType?.name ?? "this task"}. Doers can
+          accept it or send a counter-offer, and you choose.
+        </p>
+        {offer !== "" && !offerValid && (
+          <p className="mt-1 text-xs text-red-600">
+            {Number.isFinite(offerCents) && offerCents > MAX_OFFER_CENTS
+              ? `Offers can be at most ${formatCents(MAX_OFFER_CENTS)}.`
+              : `Your offer must be at least ${formatCents(minimum)}.`}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-1 rounded-lg bg-neutral-50 px-4 py-3">
+        <div className="flex items-center justify-between text-sm text-neutral-600">
+          <span>Your offer</span>
+          <span>{offerValid ? formatCents(offerCents) : "—"}</span>
+        </div>
+        <div className="flex items-center justify-between text-sm text-neutral-600">
+          <span>Service fee</span>
+          <span>{isPlusMember ? "Free with Done Plus" : offerValid ? formatCents(serviceFee) : "—"}</span>
+        </div>
+        <div className="flex items-center justify-between pt-1">
+          <span className="text-sm text-neutral-600">Total if accepted</span>
+          <span className="text-lg font-semibold">{offerValid ? formatCents(offerCents + serviceFee) : "—"}</span>
+        </div>
+        {!isPlusMember && (
+          <p className="pt-1 text-xs text-neutral-500">
+            <a href="/plus" className="underline">Done Plus</a> members pay no service fee and get 5% back.
+          </p>
+        )}
+        <p className="pt-1 text-xs text-neutral-500">
+          If you accept a counter-offer, the service fee follows the new price. You&apos;re charged only after you
+          confirm the task is done.
+        </p>
       </div>
 
       {state?.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
 
       <button
         type="submit"
-        disabled={pending || !taskTypeId}
-        className="w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+        disabled={pending || !taskTypeId || !offerValid}
+        className="w-full rounded-lg bg-cobalt px-4 py-2.5 text-sm font-semibold text-white hover:bg-cobalt-dark disabled:opacity-50"
       >
-        {pending ? "Submitting…" : "Request task"}
+        {pending ? "Submitting…" : "Post my offer"}
       </button>
     </form>
   );

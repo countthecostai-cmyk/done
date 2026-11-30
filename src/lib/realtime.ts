@@ -226,3 +226,21 @@ export function subscribeToPayouts<T = Record<string, unknown>>(
 ): () => void {
   return subscribeToTable(client, { table: "payouts", channelName: "admin-payouts", onChange });
 }
+
+/**
+ * Offers and counter-offers on one task (0018). RLS limits what arrives to
+ * rows the viewer may read: the customer sees every offer on their task, a
+ * Doer only their own thread, an admin everything.
+ */
+export function subscribeToTaskOffers<T = Record<string, unknown>>(
+  client: AnyClient,
+  taskId: string,
+  onChange: ChangeHandler<T>
+): () => void {
+  return subscribeToTable(client, {
+    table: "task_offers",
+    filter: `task_id=eq.${taskId}`,
+    channelName: `task_offers:${taskId}`,
+    onChange,
+  });
+}

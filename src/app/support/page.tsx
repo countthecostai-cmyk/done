@@ -41,7 +41,7 @@ export default async function SupportPage() {
         </div>
         <Link
           href="/support/new"
-          className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+          className="rounded-lg bg-cobalt px-4 py-2 text-sm font-medium text-white hover:bg-cobalt-dark"
         >
           + New ticket
         </Link>

@@ -8,6 +8,11 @@ import {
   formatChargeBreakdown,
   PLATFORM_FEE_RATE,
   MIN_CHARGE_CENTS,
+  SERVICE_FEE_RATE,
+  SERVICE_FEE_MIN_CENTS,
+  PLUS_PRICE_CENTS,
+  estimateServiceFeeCents,
+  plusCreditCents,
   type TaskTypeForPricing,
 } from "./pricing";
 
@@ -116,16 +121,16 @@ describe("estimatePriceCents", () => {
 
 describe("splitFee", () => {
   it("splits at the platform fee rate, flooring the fee", () => {
-    expect(PLATFORM_FEE_RATE).toBe(0.2);
+    expect(PLATFORM_FEE_RATE).toBe(0.15);
     const { platformFeeCents, doerPayoutCents } = splitFee(10000);
-    expect(platformFeeCents).toBe(2000);
-    expect(doerPayoutCents).toBe(8000);
+    expect(platformFeeCents).toBe(1500);
+    expect(doerPayoutCents).toBe(8500);
   });
 
   it("floors the fee on amounts that don't divide evenly, and the two halves always sum to the input", () => {
     const priceCents = 3333;
     const { platformFeeCents, doerPayoutCents } = splitFee(priceCents);
-    expect(platformFeeCents).toBe(Math.floor(3333 * 0.2)); // 666
+    expect(platformFeeCents).toBe(Math.floor(3333 * 0.15)); // 499
     expect(platformFeeCents + doerPayoutCents).toBe(priceCents);
   });
 
@@ -213,5 +218,65 @@ describe("promo discounts — subtracted from the Requester's charge, never the 
     const { doerPayoutCents } = splitFee(5000); // 4000
     // Same call as the tip-only test above — discount isn't even a parameter here by design.
     expect(totalDoerPayoutCents(doerPayoutCents, 1000)).toBe(5000);
+  });
+});
+
+describe("service fee (0016)", () => {
+  it("is 8% of the task price", () => {
+    expect(estimateServiceFeeCents(5000, false)).toBe(400);
+    expect(estimateServiceFeeCents(3500, false)).toBe(280);
+  });
+
+  it("has a $2 minimum", () => {
+    expect(estimateServiceFeeCents(1000, false)).toBe(SERVICE_FEE_MIN_CENTS);
+    expect(estimateServiceFeeCents(2500, false)).toBe(200);
+    expect(estimateServiceFeeCents(2501, false)).toBe(200);
+    expect(estimateServiceFeeCents(2507, false)).toBe(201);
+  });
+
+  it("is waived for Done Plus members and on a zero price", () => {
+    expect(estimateServiceFeeCents(5000, true)).toBe(0);
+    expect(estimateServiceFeeCents(0, false)).toBe(0);
+  });
+
+  it("matches the rates the database uses", () => {
+    expect(SERVICE_FEE_RATE).toBe(0.08);
+    expect(PLUS_PRICE_CENTS).toBe(999);
+  });
+});
+
+describe("Done Plus credit back", () => {
+  it("is 5% of the task price, rounded down", () => {
+    expect(plusCreditCents(3500)).toBe(175);
+    expect(plusCreditCents(1999)).toBe(99);
+  });
+});
+
+describe("totalChargeCents with a service fee and Plus credit", () => {
+  it("adds the fee on top of price and tip", () => {
+    expect(totalChargeCents(5000, 1000, 0, { serviceFeeCents: 400 })).toBe(6400);
+  });
+
+  it("takes promo and credit off the total, never below Stripe's minimum", () => {
+    expect(totalChargeCents(5000, 0, 500, { serviceFeeCents: 400, creditCents: 250 })).toBe(4650);
+    expect(totalChargeCents(1000, 0, 0, { creditCents: 5000 })).toBe(MIN_CHARGE_CENTS);
+  });
+
+  it("never lets the fee or credit change the Doer's payout", () => {
+    expect(totalDoerPayoutCents(4000, 500)).toBe(4500);
+  });
+});
+
+describe("formatChargeBreakdown with a service fee and Plus credit", () => {
+  it("shows each line in order", () => {
+    expect(formatChargeBreakdown(5000, 1000, "usd", 500, { serviceFeeCents: 400, creditCents: 250 })).toBe(
+      "$50.00 + $4.00 service fee - $5.00 promo - $2.50 Plus credit + $10.00 tip = $56.50"
+    );
+  });
+
+  it("shows only the fee when that's the only extra", () => {
+    expect(formatChargeBreakdown(5000, 0, "usd", 0, { serviceFeeCents: 400 })).toBe(
+      "$50.00 + $4.00 service fee = $54.00"
+    );
   });
 });

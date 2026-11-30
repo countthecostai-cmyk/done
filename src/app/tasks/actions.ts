@@ -240,7 +240,33 @@ const RETRY_AFTER_MS = (CHECKOUT_TTL_SECONDS + 60) * 1000;
  */
 async function startCheckoutOrBail(task: Task): Promise<never> {
   const taskId = task.id;
-  const chargeCents = totalChargeCents(task.price_cents, task.tip_cents, task.discount_cents);
+  // The service fee is fixed by the database when the task moves to
+  // payout_pending (members pay none). Plus credit is applied here, by the
+  // database, so the charge below always matches what was reserved.
+  let serviceFeeCents = task.service_fee_cents ?? 0;
+  let creditCents = 0;
+  try {
+    const service = createServiceClient();
+    const { data: applied, error: creditError } = await service.rpc("apply_plus_credit", {
+      p_task_id: taskId,
+    });
+    if (creditError) throw creditError;
+    creditCents = typeof applied === "number" ? applied : 0;
+    const { data: fresh } = await service
+      .from("tasks")
+      .select("service_fee_cents")
+      .eq("id", taskId)
+      .maybeSingle();
+    if (fresh) serviceFeeCents = fresh.service_fee_cents ?? 0;
+  } catch (e) {
+    // Credit is a bonus: if it can't be applied, charge without it.
+    console.error("Applying Plus credit failed:", e);
+    creditCents = 0;
+  }
+  const chargeCents = totalChargeCents(task.price_cents, task.tip_cents, task.discount_cents, {
+    serviceFeeCents,
+    creditCents,
+  });
 
   let checkoutUrl: string;
   try {
@@ -255,7 +281,9 @@ async function startCheckoutOrBail(task: Task): Promise<never> {
             product_data: {
               name: [
                 task.title,
+                serviceFeeCents > 0 ? "incl. service fee" : null,
                 task.discount_cents > 0 ? `promo ${task.promo_code ?? ""} applied` : null,
+                creditCents > 0 ? "Plus credit applied" : null,
                 task.tip_cents > 0 ? "incl. tip" : null,
               ]
                 .filter(Boolean)
@@ -265,7 +293,11 @@ async function startCheckoutOrBail(task: Task): Promise<never> {
           quantity: 1,
         },
       ],
-      metadata: { task_id: taskId },
+      metadata: {
+        task_id: taskId,
+        service_fee_cents: String(serviceFeeCents),
+        credit_applied_cents: String(creditCents),
+      },
       payment_intent_data: { metadata: { task_id: taskId } },
       expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_TTL_SECONDS,
       success_url: `${process.env.NEXT_PUBLIC_SITE_URL}/tasks/${taskId}?paid=1`,
@@ -393,6 +425,47 @@ export async function cancelTask(taskId: string, formData: FormData): Promise<{ 
       changedByUser: user.id,
       note: reason || undefined,
       extraPatch: { cancellation_reason: reason || null },
+    });
+  } catch (e) {
+    return { error: friendlyError(e) };
+  }
+
+  revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/dashboard");
+  return {};
+}
+
+/**
+ * "Post again" for a task that expired because no Doer accepted it in time
+ * (0015_task_expiry.sql). Puts it straight back in the open pool with a fresh
+ * 24 hours: the tasks_set_expiry trigger re-stamps expires_at on entry to
+ * matching. Price, promo code and details are unchanged, and nothing was
+ * ever charged, so there is nothing to undo.
+ */
+export async function repostTask(taskId: string): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "You must be signed in." };
+
+  const { data: task } = await supabase
+    .from("tasks")
+    .select("id, requester_id, status")
+    .eq("id", taskId)
+    .maybeSingle();
+  if (!task) return { error: "Task not found." };
+  if (task.requester_id !== user.id) return { error: "Only the Requester can post this again." };
+
+  try {
+    await transitionTask(supabase, {
+      taskId,
+      from: "expired",
+      to: "matching",
+      actor: "requester",
+      changedByUser: user.id,
+      note: "Posted again",
+      extraPatch: { cancellation_reason: null },
     });
   } catch (e) {
     return { error: friendlyError(e) };

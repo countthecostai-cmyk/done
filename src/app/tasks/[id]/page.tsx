@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { TaskActions } from "@/components/TaskActions";
@@ -5,14 +6,21 @@ import { retryPayment } from "@/app/tasks/actions";
 import { PromoCodeForm } from "@/components/PromoCodeForm";
 import { TaskDetailRealtime } from "@/components/Realtime";
 import { TaskMessages } from "@/components/TaskMessages";
+import { TaskOffers } from "@/components/TaskOffers";
+import { LiveJobTracker } from "@/components/LiveJobTracker";
+import { DoerCard, GuaranteeNote } from "@/components/trust/TrustBadges";
+import { getPublicDoer } from "@/lib/doer-public";
 import { STATUS_LABELS, PROMO_LOCKED_STATUSES, type TaskStatus } from "@/lib/task-state-machine";
 import { formatChargeBreakdown } from "@/lib/pricing";
+import { isOverdueForExpiry, timeUntilExpiry, TASK_EXPIRY_HOURS } from "@/lib/task-expiry";
+import { runExpirySweep } from "@/lib/task-expiry-server";
 import type {
   Message,
   Payment,
   Profile,
   Review,
   Task,
+  TaskOffer,
   TaskStatusHistoryRow,
   TaskType,
 } from "@/lib/database.types";
@@ -34,13 +42,22 @@ export default async function TaskDetailPage({
   } = await supabase.auth.getUser();
   if (!user) redirect(`/sign-in?next=/tasks/${id}`);
 
-  const { data: taskData } = await supabase
-    .from("tasks")
-    .select("*, task_types(*), requester:profiles!tasks_requester_id_fkey(*), doer:profiles!tasks_doer_id_fkey(*)")
-    .eq("id", id)
-    .maybeSingle();
+  const taskQuery = () =>
+    supabase
+      .from("tasks")
+      .select("*, task_types(*), requester:profiles!tasks_requester_id_fkey(*), doer:profiles!tasks_doer_id_fkey(*)")
+      .eq("id", id)
+      .maybeSingle();
 
+  let { data: taskData } = await taskQuery();
   if (!taskData) notFound();
+
+  // Past its 24 hours with no Doer but the scheduled sweep hasn't run yet:
+  // expire it now so the Requester sees their options, not a stale spinner.
+  if (isOverdueForExpiry(taskData as Task) && (await runExpirySweep()) > 0) {
+    ({ data: taskData } = await taskQuery());
+    if (!taskData) notFound();
+  }
 
   const task = taskData as unknown as Task & {
     task_types: TaskType | null;
@@ -51,7 +68,7 @@ export default async function TaskDetailPage({
   const isRequester = task.requester_id === user.id;
   if (!isRequester) notFound(); // this app is Requester-only; nothing else to show them here
 
-  const [{ data: history }, { data: existingReview }, { data: messages }, { data: payment }] = await Promise.all([
+  const [{ data: history }, { data: existingReview }, { data: messages }, { data: payment }, { data: offerRows }] = await Promise.all([
     supabase
       .from("task_status_history")
       .select("*")
@@ -64,12 +81,22 @@ export default async function TaskDetailPage({
     task.status === "payout_pending"
       ? supabase.from("payments").select("status, failure_message").eq("task_id", id).maybeSingle()
       : Promise.resolve({ data: null }),
+    task.offer_cents !== null && task.offer_cents !== undefined
+      ? supabase.rpc("list_task_offers", { p_task_id: id })
+      : Promise.resolve({ data: [] as TaskOffer[] }),
   ]);
+  const offers = (offerRows as TaskOffer[] | null) ?? [];
 
   // A confirmed task whose payment never went through (checkout couldn't
   // start, was abandoned, or the card failed) can be paid again from here.
   const paymentRow = payment as Pick<Payment, "status" | "failure_message"> | null;
   const needsPayment = task.status === "payout_pending" && paymentRow?.status !== "succeeded";
+
+  // Rating and Verified badge for this task's Doer (doer_profiles is not
+  // readable by requesters under RLS; see lib/doer-public.ts).
+  const publicDoer = task.doer_id
+    ? await getPublicDoer(task.doer_id, task.doer?.full_name ?? "Your Doer", task.doer?.avatar_url ?? null)
+    : null;
 
   let photoUrl: string | null = null;
   if (task.completion_photo_url) {
@@ -106,23 +133,74 @@ export default async function TaskDetailPage({
           <h1 className="text-2xl font-semibold">{task.task_types?.name ?? task.title}</h1>
           <p className="text-sm text-neutral-500">{task.address}</p>
         </div>
-        <span className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white">
+        <span className="shrink-0 rounded-full bg-ink px-3 py-1 text-xs font-medium text-white">
           {STATUS_LABELS[task.status]}
         </span>
       </div>
+
+      <LiveJobTracker status={task.status} />
+
+      {publicDoer && (
+        <div className="mb-6 rounded-2xl border border-neutral-200 bg-white p-4">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-500">Your Doer</p>
+          <DoerCard doer={publicDoer} />
+          <div className="mt-3 border-t border-neutral-100 pt-3">
+            <GuaranteeNote compact />
+          </div>
+        </div>
+      )}
 
       <div className="mb-6 grid grid-cols-2 gap-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm">
         <div>
           <p className="text-neutral-500">Total</p>
           <p className="font-medium">
-            {formatChargeBreakdown(task.price_cents, task.tip_cents, task.currency, task.discount_cents)}
+            {formatChargeBreakdown(task.price_cents, task.tip_cents, task.currency, task.discount_cents, {
+              serviceFeeCents: task.service_fee_cents ?? 0,
+              creditCents: task.credit_applied_cents ?? 0,
+            })}
           </p>
+          {isRequester && (task.service_fee_cents ?? 0) > 0 && !["payout_completed", "cancelled", "refunded"].includes(task.status) && (
+            <p className="mt-1 text-xs text-neutral-500">
+              <Link href="/plus" className="underline">Done Plus</Link> members pay no service fee.
+            </p>
+          )}
+          {task.is_plus && (
+            <p className="mt-1 text-xs text-neutral-500">Done Plus: no service fee, priority matching.</p>
+          )}
         </div>
         <div>
           <p className="text-neutral-500">Doer</p>
           <p className="font-medium">{task.doer?.full_name ?? "Finding a Doer…"}</p>
         </div>
       </div>
+
+      {task.offer_cents !== null && task.offer_cents !== undefined &&
+        (["matching", "expired"].includes(task.status) || offers.length > 0) && (
+        <TaskOffers
+          taskId={task.id}
+          offerCents={task.offer_cents}
+          offers={offers}
+          canNegotiate={task.status === "matching" && !task.doer_id}
+          canRaise={["matching", "expired"].includes(task.status) && !task.doer_id}
+          isPlusMember={task.is_plus}
+        />
+      )}
+
+      {task.status === "matching" && !task.doer_id && task.expires_at && (
+        <p className="mb-6 rounded-lg bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
+          We&apos;re finding you a Doer. If nobody accepts in the next{" "}
+          {timeUntilExpiry(task.expires_at)}, we&apos;ll close this request and let you know. You
+          won&apos;t be charged.
+        </p>
+      )}
+
+      {task.status === "expired" && (
+        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          No Doer accepted this task within {TASK_EXPIRY_HOURS} hours, so we closed it. You
+          weren&apos;t charged. Post it again to give Doers another {TASK_EXPIRY_HOURS} hours, or
+          close it.
+        </div>
+      )}
 
       {isRequester && !PROMO_LOCKED_STATUSES.includes(task.status) && (
         <div className="mb-6">
