@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fafafa;
+  --background: #ffffff;
   --foreground: #171717;
   /* The app is designed light-only. Telling the browser so keeps form
      fields, scrollbars and Safari's own chrome light on phones set to dark
@@ -12,9 +12,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono);
-  --font-brand: var(--font-bricolage), var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  --font-brand: var(--font-bricolage), var(--font-inter), Arial, Helvetica, sans-serif;
   /* Full Stop brand colors (src/components/brand/Mark.tsx BRAND_COLORS). */
   --color-ink: #0E1116;
   --color-cobalt: #2E5BFF;
@@ -23,6 +23,7 @@
   --color-cobalt-50: #EEF2FF;
   --color-brand-amber: #FFC53D;
   --animate-fade-up: fade-up 0.5s cubic-bezier(.2,.7,.3,1) both;
+  --animate-page-in: page-in 0.22s ease-out both;
 }
 
 @keyframes fade-up {
@@ -30,11 +31,35 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Each page fades in gently on navigation (src/app/template.tsx). */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Top-of-page progress line for route loading (src/app/loading.tsx). */
+.route-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  z-index: 60;
+  background: linear-gradient(90deg, transparent, var(--color-cobalt), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: route-progress 1.1s ease-in-out infinite;
+}
+@keyframes route-progress {
+  from { background-position: -50% 0; }
+  to { background-position: 150% 0; }
+}
+
 /* Loading skeletons: a soft light sweep instead of a flat pulse. */
 .skeleton-shimmer {
-  background: linear-gradient(90deg, #e5e5e5 0%, #f3f3f3 40%, #e5e5e5 80%);
+  background: linear-gradient(90deg, #eeeeef 0%, #f6f6f7 40%, #eeeeef 80%);
   background-size: 200% 100%;
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 @keyframes skeleton-shimmer {
   from { background-position: 100% 0; }
@@ -57,7 +82,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-up, .skeleton-shimmer, .live-dot::after { animation: none; }
+  .animate-fade-up, .animate-page-in, .skeleton-shimmer, .live-dot::after, .route-progress { animation: none; }
 }
 
 /* In @layer base so the Tailwind classes on <body> (bg-neutral-50,
@@ -66,7 +91,9 @@
   body {
     background: var(--background);
     color: var(--foreground);
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 }
 

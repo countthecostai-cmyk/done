@@ -42,13 +42,13 @@ export function RatingStars({
           <svg key={i} viewBox="0 0 20 20" className={star}>
             <defs>
               <linearGradient id={`half-${i}`}>
-                <stop offset="50%" stopColor="#FFC53D" />
+                <stop offset="50%" stopColor="#0E1116" />
                 <stop offset="50%" stopColor="#E5E5E5" />
               </linearGradient>
             </defs>
             <path
               d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z"
-              fill={rounded >= i ? "#FFC53D" : rounded >= i - 0.5 ? `url(#half-${i})` : "#E5E5E5"}
+              fill={rounded >= i ? "#0E1116" : rounded >= i - 0.5 ? `url(#half-${i})` : "#E5E5E5"}
             />
           </svg>
         ))}
