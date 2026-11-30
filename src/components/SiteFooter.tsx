@@ -6,7 +6,7 @@ import { Wordmark } from "@/components/brand/Wordmark";
 // page. Only links to pages that exist; the legal links join here when the
 // Terms pages ship.
 export function SiteFooter() {
-  const doerUrl = process.env.NEXT_PUBLIC_DOER_APP_URL;
+  const doerUrl = (process.env.NEXT_PUBLIC_DOER_APP_URL ?? "https://doer.done-usa.com").replace(/\/$/, "");
   const link = "text-neutral-600 transition-colors hover:text-ink";
   return (
     <footer className="mt-24 border-t border-neutral-200 bg-white">
@@ -32,14 +32,8 @@ export function SiteFooter() {
         <nav aria-label="For Doers" className="text-sm">
           <p className="font-semibold text-ink">For Doers</p>
           <ul className="mt-3 space-y-2.5">
-            {doerUrl ? (
-              <>
-                <li><a href={doerUrl} className={link}>Become a Doer</a></li>
-                <li><a href={`${doerUrl.replace(/\/$/, "")}/sign-in`} className={link}>Doer sign in</a></li>
-              </>
-            ) : (
-              <li><span className="text-neutral-400">Doer sign up opens soon</span></li>
-            )}
+            <li><a href={doerUrl} className={link}>Become a Doer</a></li>
+            <li><a href={`${doerUrl}/sign-in`} className={link}>Doer sign in</a></li>
           </ul>
         </nav>
         <nav aria-label="Help" className="text-sm">

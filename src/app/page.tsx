@@ -31,7 +31,7 @@ const STEPS = [
 
 export default async function Home() {
   const available = await getAvailableDoerCount();
-  const doerAppUrl = process.env.NEXT_PUBLIC_DOER_APP_URL ?? "#";
+  const doerAppUrl = process.env.NEXT_PUBLIC_DOER_APP_URL ?? "https://doer.done-usa.com";
 
   return (
     <div>
