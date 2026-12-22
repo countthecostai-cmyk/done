@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ProhibitedTasksList } from "@/components/ProhibitedTasksList";
 import { createTask } from "@/app/request/actions";
 import {
   dollarsToCents,
@@ -65,6 +66,7 @@ export function RequestTaskForm({
   const [offer, setOffer] = useState("");
   const [offerEdited, setOfferEdited] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
+  const [scopeAck, setScopeAck] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stage, setStage] = useState<"idle" | "uploading" | "posting">("idle");
   const [restored, setRestored] = useState(false);
@@ -120,6 +122,7 @@ export function RequestTaskForm({
         if (d.address) setAddress(d.address);
         if (d.zip) setZip(d.zip);
         if (d.description) setDescription(d.description);
+        if (d.scopeAck) setScopeAck(true);
       }
       if (files.length) setPhotos(files.slice(0, MAX_REQUEST_PHOTOS));
       setRestored(true);
@@ -143,10 +146,11 @@ export function RequestTaskForm({
         description,
         offer,
         offerEdited,
+        scopeAck,
       });
     }, 300);
     return () => clearTimeout(t);
-  }, [restored, taskTypeId, quantity, selectedAddonIds, address, zip, description, offer, offerEdited]);
+  }, [restored, taskTypeId, quantity, selectedAddonIds, address, zip, description, offer, offerEdited, scopeAck]);
 
   useEffect(() => {
     if (restored) void savePhotos(photos);
@@ -196,9 +200,12 @@ export function RequestTaskForm({
           : `Your offer must be at least ${formatCents(minimum)}.`
       );
     }
+    if (!scopeAck) {
+      return setError("Please confirm the task details and the prohibited-task rules.");
+    }
 
     // Save first, so nothing is lost whatever happens next.
-    saveDraft({ taskTypeId, quantity, addonIds: selectedAddonIds, address, zip, description, offer, offerEdited });
+    saveDraft({ taskTypeId, quantity, addonIds: selectedAddonIds, address, zip, description, offer, offerEdited, scopeAck });
     await savePhotos(photos);
 
     if (!userId) {
@@ -228,6 +235,7 @@ export function RequestTaskForm({
         if (selectedType?.task_type_addons.some((a) => a.id === id)) fd.append("selected_addon_ids", id);
       }
       fd.set("offer", (offerCents / 100).toFixed(2));
+      fd.set("scope_ack", "on");
       for (const p of paths) fd.append("photo_paths", p);
 
       // On success the action redirects to the new task, which clears the draft.
@@ -254,7 +262,7 @@ export function RequestTaskForm({
   useEffect(() => {
     if (!resume || !restored || !userId || resumed.current) return;
     resumed.current = true;
-    if (offerValid && addressValid && zipValid && taskTypeId) void Promise.resolve().then(submit);
+    if (offerValid && addressValid && zipValid && taskTypeId && scopeAck) void Promise.resolve().then(submit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resume, restored, userId]);
 
@@ -360,7 +368,10 @@ export function RequestTaskForm({
         <label className="text-sm font-semibold text-neutral-900" htmlFor="description">
           Show or tell your Doer
         </label>
-        <p className="text-xs text-neutral-500">A photo saves typing. Add up to {MAX_REQUEST_PHOTOS}.</p>
+        <p className="text-xs text-neutral-500">
+          A photo saves typing. Add up to {MAX_REQUEST_PHOTOS}. Be specific: your Doer agrees to this task and
+          nothing more, and anything extra has to be agreed in the app.
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {previews.map((src, i) => (
             <div key={src} className="relative h-20 w-20 overflow-hidden rounded-lg border border-neutral-200">
@@ -498,6 +509,23 @@ export function RequestTaskForm({
           )}
         </p>
       </section>
+
+      <div className="space-y-2 rounded-lg border border-neutral-200 px-4 py-3">
+        <label className="flex items-start gap-2 text-sm text-neutral-800">
+          <input
+            type="checkbox"
+            name="scope_ack"
+            checked={scopeAck}
+            onChange={(e) => setScopeAck(e.target.checked)}
+            className="mt-1"
+          />
+          <span>
+            This task is exactly what I need done, and it isn&apos;t on Done&apos;s prohibited list. I understand only
+            this task is covered, and any change must be agreed in the app.
+          </span>
+        </label>
+        <ProhibitedTasksList />
+      </div>
 
       {error && (
         <p role="alert" className="text-sm text-red-600">

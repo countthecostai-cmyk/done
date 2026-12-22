@@ -18,6 +18,8 @@ export interface RequestDraft {
   offer: string;
   /** True once the Customer typed their own offer (don't overwrite it with suggestions). */
   offerEdited: boolean;
+  /** The Customer ticked "this task is exactly what I need" (optional: older drafts lack it). */
+  scopeAck?: boolean;
   savedAt: number;
 }
 

@@ -3,8 +3,7 @@ import { Mark } from "@/components/brand/Mark";
 import { Wordmark } from "@/components/brand/Wordmark";
 
 // Site-wide footer: a few plain columns, the way Airbnb or Thumbtack close a
-// page. Only links to pages that exist; the legal links join here when the
-// Terms pages ship.
+// page. Only links to pages that exist.
 export function SiteFooter() {
   const doerUrl = (process.env.NEXT_PUBLIC_DOER_APP_URL ?? "https://doer.done-usa.com").replace(/\/$/, "");
   const link = "text-neutral-600 transition-colors hover:text-ink";
@@ -46,7 +45,12 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-neutral-200">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-6 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Done. All rights reserved.</p>
+          <p>
+            © {new Date().getFullYear()} Done. All rights reserved.{" "}
+            <Link href="/terms" className="underline-offset-2 hover:text-ink hover:underline">Terms of Service</Link>
+            {" · "}
+            <Link href="/doer-agreement" className="underline-offset-2 hover:text-ink hover:underline">Doer Agreement</Link>
+          </p>
           <p>Secure payments by Stripe</p>
         </div>
       </div>

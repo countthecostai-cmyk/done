@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { RequestTaskForm } from "@/components/RequestTaskForm";
 import { getPlusStatus } from "@/lib/plus";
+import { hasCurrentAcceptance } from "@/lib/legal";
+import { AcceptAgreementForm } from "@/components/AcceptAgreementForm";
 import type { Category, TaskType, TaskTypeAddon } from "@/lib/database.types";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +19,17 @@ export default async function NewRequestPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // Signed-in accounts made before the Terms existed (or before a new
+  // version) accept here first; the database refuses a new task without it
+  // anyway (0021).
+  if (user && !(await hasCurrentAcceptance(supabase, user.id, "customer_terms"))) {
+    return (
+      <div className="px-6 py-10">
+        <AcceptAgreementForm document="customer_terms" redirectPath="/request/new" />
+      </div>
+    );
+  }
 
   // Anyone can fill in the form. Signing in is asked for only when they
   // post, and what they typed is kept on the device meanwhile.
