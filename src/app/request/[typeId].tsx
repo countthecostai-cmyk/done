@@ -3,10 +3,11 @@ import { Image } from "expo-image";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
-import { Body, Button, Card, ErrorText, Field, H2, Loading, Row, Screen, Small } from "@/components/ui";
+import { Body, Button, Card, Checkbox, ErrorText, Field, H2, Loading, Row, Screen, Small } from "@/components/ui";
 import { callAction } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatCents } from "@/lib/format";
+import { PROHIBITED_SUMMARY } from "@/lib/legal";
 import { clearDraft, loadDraft, loadLastAddress, saveDraft, saveLastAddress } from "@/lib/request-draft";
 import { MAX_REQUEST_PHOTOS, uploadRequestPhotos, type PickedPhoto } from "@/lib/request-photos";
 import {
@@ -47,6 +48,7 @@ export default function RequestScreen() {
   const [offerEdited, setOfferEdited] = useState(false);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [stage, setStage] = useState<"idle" | "uploading" | "posting">("idle");
+  const [scopeAck, setScopeAck] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const uploaded = useRef(new Map<string, string>());
@@ -162,6 +164,7 @@ export default function RequestScreen() {
           : `Your offer must be at least ${formatCents(minimum)}.`
       );
     }
+    if (!scopeAck) return setError("Tick the box to confirm this is exactly what you need done.");
     if (!userId) return setError("Please sign in again.");
 
     let paths: string[] = [];
@@ -188,6 +191,7 @@ export default function RequestScreen() {
         description: description.trim() || undefined,
         selected_addon_ids: picked,
         offer: (offerCents / 100).toFixed(2),
+        scope_ack: "on",
         photo_paths: paths,
       },
     });
@@ -263,7 +267,10 @@ export default function RequestScreen() {
 
       <Card>
         <H2>Show or tell your Doer</H2>
-        <Small>A photo saves typing. Add up to {MAX_REQUEST_PHOTOS}.</Small>
+        <Small>
+          A photo saves typing. Add up to {MAX_REQUEST_PHOTOS}. Be specific: your Doer agrees to this task and nothing
+          more, and anything extra has to be agreed in the app.
+        </Small>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {photos.map((p, i) => (
             <View key={p.uri} style={{ width: 72, height: 72, borderRadius: 10, overflow: "hidden" }}>
@@ -338,6 +345,14 @@ export default function RequestScreen() {
           <Body style={{ fontWeight: "700" }}>{offerValid ? formatCents(offerCents + serviceFee) : "—"}</Body>
         </Row>
         <Small>You only pay after the work is done and you confirm it. Doers can accept your offer or counter.</Small>
+      </Card>
+
+      <Card>
+        <Checkbox checked={scopeAck} onChange={setScopeAck}>
+          This task is exactly what I need done, and it isn&apos;t on Done&apos;s prohibited list. I understand only this task is
+          covered, and any change must be agreed in the app.
+        </Checkbox>
+        <Small>{PROHIBITED_SUMMARY}</Small>
       </Card>
 
       <ErrorText>{error}</ErrorText>
