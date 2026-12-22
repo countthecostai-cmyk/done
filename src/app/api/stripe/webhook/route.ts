@@ -6,6 +6,7 @@ import { transitionTask } from "@/lib/task-transitions";
 import { notify } from "@/lib/notify";
 import { totalDoerPayoutCents } from "@/lib/pricing";
 import { PLUS_METADATA_KIND, syncPlusMembership } from "@/lib/plus";
+import { syncIdentitySession } from "@/lib/vetting";
 
 export const dynamic = "force-dynamic";
 
@@ -116,7 +117,23 @@ export async function POST(request: NextRequest) {
 
         // 100% of the tip is Doer-owned, on top of their fee-split payout —
         // see tasks.tip_cents (0006) and the comment on payouts.amount_cents.
-        const payoutAmountCents = totalDoerPayoutCents(task.doer_payout_cents, task.tip_cents ?? 0);
+        const grossPayoutCents = totalDoerPayoutCents(task.doer_payout_cents, task.tip_cents ?? 0);
+
+        // Doers start free: their background check fee is withheld from their
+        // first payouts (0019). Idempotent per task in the database, and capped
+        // so a Doer is always paid something for every job.
+        let vettingDeductionCents = 0;
+        const { data: deduction, error: deductionErr } = await supabase.rpc("claim_vetting_deduction", {
+          p_task_id: taskId,
+          p_doer_id: task.doer_id,
+          p_gross_cents: grossPayoutCents,
+        });
+        if (deductionErr) {
+          console.error("Background check fee deduction failed; paying in full:", deductionErr);
+        } else {
+          vettingDeductionCents = Math.min(grossPayoutCents, Math.max(0, Number(deduction ?? 0)));
+        }
+        const payoutAmountCents = grossPayoutCents - vettingDeductionCents;
 
         await supabase.from("payouts").upsert(
           {
@@ -125,22 +142,26 @@ export async function POST(request: NextRequest) {
             amount_cents: payoutAmountCents,
             currency: task.currency,
             status: "pending",
+            ...(vettingDeductionCents > 0 ? { vetting_deduction_cents: vettingDeductionCents } : {}),
           },
           { onConflict: "task_id" }
         );
 
         if (doerAccount?.payouts_enabled) {
           try {
-            const transfer = await stripe.transfers.create({
-              amount: payoutAmountCents,
-              currency: task.currency,
-              destination: doerAccount.stripe_account_id,
-              transfer_group: taskId,
-              metadata: { task_id: taskId },
-            });
+            const transfer =
+              payoutAmountCents > 0
+                ? await stripe.transfers.create({
+                    amount: payoutAmountCents,
+                    currency: task.currency,
+                    destination: doerAccount.stripe_account_id,
+                    transfer_group: taskId,
+                    metadata: { task_id: taskId },
+                  })
+                : null;
             await supabase
               .from("payouts")
-              .update({ status: "paid", stripe_transfer_id: transfer.id })
+              .update({ status: "paid", stripe_transfer_id: transfer?.id ?? null })
               .eq("task_id", taskId);
 
             await transitionTask(supabase, {
@@ -154,7 +175,9 @@ export async function POST(request: NextRequest) {
               task.doer_id,
               "payout_sent",
               "You've been paid",
-              `Your payout for "${task.title}" is on its way.`
+              vettingDeductionCents > 0
+                ? `Your payout for "${task.title}" is on its way. $${(vettingDeductionCents / 100).toFixed(2)} went toward your background check.`
+                : `Your payout for "${task.title}" is on its way.`
             );
             await notify(
               task.requester_id,
@@ -208,6 +231,15 @@ export async function POST(request: NextRequest) {
         // Keeps Done Plus status current: renewals, failed payments,
         // cancellations. Non-Plus subscriptions are ignored by the sync.
         await syncPlusMembership(event.data.object as Stripe.Subscription);
+        break;
+      }
+
+      case "identity.verification_session.processing":
+      case "identity.verification_session.verified":
+      case "identity.verification_session.requires_input":
+      case "identity.verification_session.canceled": {
+        // Doer sign-up ID check (Stripe Identity), started from the Doer app.
+        await syncIdentitySession(supabase, event.data.object as Stripe.Identity.VerificationSession);
         break;
       }
 
